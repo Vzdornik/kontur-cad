@@ -1,8 +1,10 @@
 # Kontur for KOMPAS-3D · 1.0.0-rc.4
 
-Local RC4 build for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
+[Download RC4 for Windows x64](https://github.com/Vzdornik/kontur-cad/releases/download/v1.0.0-rc.4/kontur-cad-1.0.0-rc.4.zip) · [Release notes and SHA-256](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.4) · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
+
+**RC4 fixes failure reporting.** The client checks individual scenario steps and blocks subsequent writes on the affected channel after a failure. You can still query the failed operation. A successful rollback leaves the original command marked as failed. Tests with KOMPAS-3D v24 Home and KompasMCP 0.24.0 covered both partial changes and checkpoint recovery. [Regression tests](../tests/refusals.test.mjs)
 
 ## Quick start
 
