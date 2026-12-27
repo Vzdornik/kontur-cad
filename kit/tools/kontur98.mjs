@@ -38,7 +38,7 @@ export function partSession(invoke){
     if(last&&key===last.key)return reuse(op,last.raw)
     sent++
     const raw=await invoke(name,args)
-    const r=guard(raw),v=r.result
+    const r=guard(raw,op,name==='kompas_run'?args.args:args),v=r.result
     if(name==='kompas_capabilities'||name==='kompas_session_status'){
       // The connected 0.21.1 capabilities response omits host_pid. Status
       // always supplies it, and every preflight must pass status before use.

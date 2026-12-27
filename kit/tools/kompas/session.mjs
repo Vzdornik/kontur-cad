@@ -1,19 +1,22 @@
 // КОМПАС MCP. Клиент владеет сеансом, путь указывает на расходную копию.
 // invoke(name, args) -> CallToolResult. При отказе остановиться и сверить состояние.
-const reads = /^(get_|list_|read_|measure$)/
+import {guard} from './response.mjs'
+const reads = /^(get_|list_|read_|measure$|operation_status$)/
 const direct = new Set(['open_document','get_context','close_document'])
 const noRevision = new Set(['open_document','close_document','rebuild','run_scenario'])
 const sketchLocal = new Set(['delete_sketch_constraint','list_sketch_entities','list_sketch_constraints',
  'get_sketch_status','create_sketch_constraint','create_sketch_dimension','measure'])
 
 function session(invoke, applicationId, uuid = () => globalThis.crypto.randomUUID()) {
+ let stopped=false
  const state = {doc:null, rev:null, calls:[]}
  async function op(id, args={}) {
   if(id!=='open_document' && !state.doc) throw Error('Нет открытого документа')
   if(id==='open_document' && state.doc) throw Error('Сначала закройте текущую деталь')
+  if(stopped&&!reads.test(id))throw Error('Запись остановлена. Сверьте состояние.')
   const input={...args}
   if(id==='open_document') input.application_id=applicationId
-  else if(!sketchLocal.has(id)) input.document_id=state.doc
+  else if(id!=='operation_status'&&!sketchLocal.has(id)) input.document_id=state.doc
   if(!reads.test(id)){
    input.operation_id=uuid()
    if(!noRevision.has(id)) {
@@ -22,24 +25,24 @@ function session(invoke, applicationId, uuid = () => globalThis.crypto.randomUUI
    }
   }
   const name='kompas_'+id, start=Date.now()
-  const raw=await (direct.has(id)?invoke(name,input):invoke('kompas_run',{id:name,args:input}))
-  const ms=Date.now()-start
-  const r=raw.structuredContent??JSON.parse(raw.content[0].text)
+  let raw,r
+  try{
+   raw=await (direct.has(id)?invoke(name,input):invoke('kompas_run',{id:name,args:input}))
+   r=guard(raw,name,input)
+  }catch(error){
+   state.rev=null
+   stopped=true
+   state.calls.push({id,status:error?.status==='succeeded'?'failed':error?.status??'unknown',
+    code:error?.code,failed_step:error?.failed_step,operation_id:input.operation_id??null,
+    partial_effects:error?.partial_effects??null,retry_policy:error?.retry_policy??null,ms:Date.now()-start})
+   throw error
+  }
   const size=x=>encodeURIComponent(JSON.stringify(x)).replace(/%../g,'x').length
-  const reports=id==='run_scenario'?[r,r.result,...(r.result?.steps??[])].filter(Boolean):[r]
-  const failed=reports.flatMap(v=>v.verification?.checks??[]).filter(c=>c.passed===false)
+  const reports=id==='run_scenario'?[r,r.result,...r.result.steps]:[r]
   const warnings=reports.flatMap(v=>v.warnings??[])
-  state.calls.push({id,ms,bytes:size(raw),payload:size(r),status:r.status,
-   ...(warnings.length?{warnings}:{}),...(failed.length?{failed}:{})})
-  if(failed.length&&r.status==='succeeded'){
-   state.rev=null
-   throw Error(id+' проверка '+JSON.stringify(failed[0]).slice(0,200))
-  }
-  if(r.status!=='succeeded'){
-   state.rev=null
-   throw Error(id+' '+r.error?.code+' '+r.error?.message?.slice(0,170)+
-    (r.partial_effects?' | Возможны частичные изменения':''))
-  }
+  state.calls.push({id,ms:Date.now()-start,bytes:size(raw),payload:size(r),status:r.status,
+   ...(warnings.length?{warnings}:{})})
+  if(id==='operation_status')return r.result
   if(r.document_id) state.doc=r.document_id
   if(r.revision_after!=null) state.rev=r.revision_after
   if(id==='run_scenario') state.rev=null // Сценарий не выдаёт общую ревизию.
@@ -124,7 +127,7 @@ async function slimBatch(client,name,value){
 function summary(calls,fields){
  const warnings=[...new Set(calls.flatMap(c=>c.warnings??[]))]
  const sum=k=>calls.reduce((s,c)=>s+c[k],0)
- if(calls.some(c=>c.status!=='succeeded'||c.failed?.length))throw Error('Есть непроверенная операция')
+ if(!calls.length||calls.some(c=>c.status!=='succeeded'||c.failed?.length))throw Error('Есть непроверенная операция')
  const message=JSON.stringify({...fields,...(warnings.length?{warnings:warnings.length,first:(typeof warnings[0]==='string'?warnings[0]:JSON.stringify(warnings[0])).slice(0,120)}:{})})
  return {message,calls:calls.length,ms:sum('ms'),raw:sum('bytes'),payload:sum('payload'),
   sent:encodeURIComponent(message).replace(/%../g,'x').length,warnings}

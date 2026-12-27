@@ -1,3 +1,4 @@
+import {isWrite} from './response.mjs'
 import {compatible,versionError} from './compat.mjs'
 // 0.92.0. All CAD paths take the same checked adapter. Never acquire a session or retry.
 import {randomUUID,createHash} from 'node:crypto'
@@ -26,8 +27,9 @@ function channel(invoke,warnings=[]){
   async function send(name,args){
     const fields=name==='kompas_run'?args.args:args
     const tool=name==='kompas_run'?args.id:name
-    const write=fields.operation_id!=null
-    check(!active && !(write&&stopped),'Запись остановлена или вызов ещё выполняется')
+    const write=isWrite(tool,fields)
+    const safeRead=!write&&/^kompas_(operation_status$|session_status$|capabilities$|get_|list_|read_|measure)/.test(tool)
+    check(!active&&(!stopped||safeRead),'Запись остановлена или вызов ещё выполняется')
     active=true
     const started=Date.now()
     const row={id:tool,operation_id:fields.operation_id??null,expected_revision:fields.expected_revision??null,
@@ -35,26 +37,14 @@ function channel(invoke,warnings=[]){
     calls.push(row)
     try{
       const raw=await invoke(name,args)
-      const r=old.guard(raw)
+      const r=old.guard(raw,tool,fields)
+      if(tool==='kompas_capabilities')check(compatible(r),versionError)
       row.bytes=Buffer.byteLength(JSON.stringify(raw))
       row.payload=Buffer.byteLength(JSON.stringify(r))
-      row.status=r.status
+      row.response_status=row.status=r.status
       row.revision_after=r.revision_after??null
       if(r.warnings?.length)row.warnings=r.warnings
       for(const message of r.warnings??[])warnings.push({tool,message})
-      if(tool==='kompas_capabilities')check(compatible(r),versionError)
-      if(write){
-        check(!r.operation_id||r.operation_id===fields.operation_id,'Неверный идентификатор ответа')
-        if(fields.document_id && r.document_id)check(fields.document_id===r.document_id,'Сменился документ')
-        if(tool==='kompas_set_variable'){
-          const a=r.result
-          check(a?.name===fields.name&&a.read_back_verified&&a.rebuild_result&&
-            Number.isInteger(r.revision_after)&&r.revision_after>fields.expected_revision&&
-            (a.revision_after==null||a.revision_after===r.revision_after)&&
-            (fields.expression!=null?canonical(a.expression_after)===canonical(fields.expression):same(a.value_after,fields.value)),
-            'Не подтверждены имя, значение или ревизия')
-        }
-      }
       return raw
     }catch(cause){
       stopped=true
@@ -65,6 +55,8 @@ function channel(invoke,warnings=[]){
       if(!e.status||e.status==='succeeded')e.status=write?'outcome_unknown':'failed'
       e.code??=write?'TRANSPORT_UNKNOWN':'READ_FAILED'
       Object.assign(row,{status:e.status,code:e.code,partial_effects:e.partial_effects??null,retry_policy:e.retry_policy??null})
+      row.response_status=e.response_status??null
+      if(e.failed_step)row.failed_step=e.failed_step
       e.calls=calls.slice()
       throw e
     }finally{
@@ -77,7 +69,7 @@ function channel(invoke,warnings=[]){
 
 export function checkedTransport(invoke,warnings=[]){
   const {send,calls}=channel(invoke,warnings)
-  return Object.assign(async(name,args)=>old.guard(await send(name,args)),{calls})
+  return Object.assign(async(name,args)=>old.guard(await send(name,args),name==='kompas_run'?args.id:name,name==='kompas_run'?args.args:args),{calls})
 }
 
 export async function client(invoke,app){

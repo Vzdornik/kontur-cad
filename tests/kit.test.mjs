@@ -23,7 +23,7 @@ test('all listed files match the RC checksums and the consumer lock', () => {
   const sums = JSON.parse(read('SHA256SUMS.json'))
   assert.ok(Object.keys(sums).length > 60)
   for (const [file, hash] of Object.entries(sums)) assert.equal(sha(file), hash, file)
-  assert.equal(version, '1.0.0-rc.3')
+  assert.equal(version, '1.0.0-rc.4')
   assert.equal(read('VERSION').toString().trim(), version)
   assert.equal(JSON.parse(read('consumer/kontur.lock.json')).sha256, sha('releases/' + version + '.json'))
 })

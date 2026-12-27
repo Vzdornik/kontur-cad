@@ -45,7 +45,7 @@ export function checkedTransport(invoke,warnings=[]){
     const tool=name==='kompas_run'?args.id:name
     try{
       const raw=await invoke(name,args)
-      const r=guard(raw)
+      const r=guard(raw,tool,fields)
       if(tool==='kompas_capabilities')ensure(compatible(r),versionError)
       for(const message of r.warnings??[])warnings.push({tool,message})
       return r

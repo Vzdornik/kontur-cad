@@ -34,11 +34,10 @@ export function accept(m,e){
 // Direct MCP envelope for plain calls and the shared file workflow.
 export function protocol(invoke){
   return async(name,args={})=>{
+    const {guard}=await import('./kontur.mjs')
     const raw=await invoke('kompas_'+name,args)
-    const r=raw.structuredContent??JSON.parse(raw.content[0].text)
     const f=name==='run'?args.args:args
-    assert(!raw.isError&&!r.error&&r.status==='succeeded'&&!r.verification?.checks?.some(c=>c.passed===false),
-      r.error?.message??name)
+    const r=guard(raw,name==='run'?args.id:'kompas_'+name,f)
     if(r.operation_id&&f.operation_id)assert.equal(r.operation_id,f.operation_id)
     if(r.document_id&&f.document_id)assert.equal(r.document_id,f.document_id)
     return r

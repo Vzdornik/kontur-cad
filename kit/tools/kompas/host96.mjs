@@ -122,7 +122,7 @@ export async function openHost(options={}){
   }
   try{
     const init=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},
-      clientInfo:{name:'kontur',version:'1.0.0-rc.3'}})
+      clientInfo:{name:'kontur',version:'1.0.0-rc.4'}})
     const serverVersion=init.serverInfo?.version
     ensure(supported(serverVersion)&&(!paths.bundled||serverVersion==='0.24.0'),'MCP_VERSION')
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized',params:{}})+'\n')

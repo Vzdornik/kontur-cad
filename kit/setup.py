@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.0.0-rc.3'
+VERSION = '1.0.0-rc.4'
 ENV = ROOT/'.venv'
 PY = ENV/'Scripts/python.exe'
 FLAGS = ['-I', '-B', '-X', 'utf8']

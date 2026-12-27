@@ -1,6 +1,6 @@
-# Kontur for KOMPAS-3D · 1.0.0-rc.3
+# Kontur for KOMPAS-3D · 1.0.0-rc.4
 
-[Download for Windows x64](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.0.0-rc.3) · [Русский](../README.md) · [MIT](../LICENSE)
+Local RC4 build for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
 

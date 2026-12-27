@@ -1,21 +1,25 @@
 // Versioned boundaries. A CallToolResult includes its structured payload.
 import fs from 'node:fs'
+import {validateReply,failureStatus,isWrite} from './response.mjs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 import {performance} from 'node:perf_hooks'
 
-export const meterVersion='0.95.0'
+export const meterVersion='0.95.1'
 const bytes=x=>Buffer.byteLength(JSON.stringify(x),'utf8')
 const sum=(rows,k)=>rows.reduce((n,r)=>n+r[k],0)
 const check=(v,s)=>{if(!v)throw Error(s)}
 
-function outcome(r,toolError=false){
-  const failed=r?.verification?.checks?.some(c=>c.passed===false)
-  const success=r?.status==='succeeded'&&!toolError&&!r.error&&!failed
-  return {status:success?'succeeded':r?.status==='succeeded'?'failed':r?.status??'unknown',
-    code:success?null:r?.error?.code??(failed?'VERIFICATION_FAILED':'RESPONSE_ERROR'),
-    warnings:r?.warnings??[],partial_effects:r?.error?.partial_effects??null,
-    retry_policy:r?.error?.retry_policy??null}
+function outcome(r,toolError,op,fields){
+  const info={response_status:r?.status??null,warnings:r?.warnings??[]}
+  try{
+    validateReply(r,op,fields,toolError)
+    return {...info,status:'succeeded',code:null,partial_effects:null,retry_policy:null}
+  }catch(error){
+    return {...info,status:failureStatus(error,isWrite(op,fields)),code:error?.code??'INVALID_RESPONSE',
+      failed_step:error?.failed_step,step_code:error?.step_code,partial_effects:error?.partial_effects??null,
+      retry_policy:error?.retry_policy??null}
+  }
 }
 
 // No retries here. A caller that deliberately retries must identify the original attempt.
@@ -36,12 +40,15 @@ export function measureInvoke(invoke,{phase=()=>'work',record=()=>{}}={}){
       row.result_bytes=bytes(raw)
       const r=raw.structuredContent??JSON.parse(raw.content[0].text)
       row.payload_bytes=bytes(r)
-      Object.assign(row,outcome(r,raw.isError))
+      Object.assign(row,outcome(r,raw.isError,op,fields))
       if(op==='kompas_disconnect')row.rescued=r.result?.owned_instance_shutdown?.rescue_copies?.length??0
       return raw
     }catch(error){
       row.ms??=performance.now()-start
-      row.status=error?.status??'unknown'
+      row.status=failureStatus(error,isWrite(op,fields))
+      row.response_status=error?.response_status??null
+      row.failed_step=error?.failed_step
+      row.step_code=error?.step_code
       row.code=error?.code??(row.result_bytes?'INVALID_RESPONSE':'TRANSPORT_ERROR')
       row.partial_effects=error?.partial_effects??null
       row.retry_policy=error?.retry_policy??null
@@ -67,7 +74,7 @@ export function totals(rows){
 
 export function brief(rows,result){
   const notes=rows.filter(r=>r.status!=='succeeded'||r.warnings.length).map(r=>({
-    n:r.n,op:r.op,status:r.status,code:r.code,warnings:r.warnings,operation_id:r.operation_id,
+    n:r.n,op:r.op,status:r.status,response_status:r.response_status,failed_step:r.failed_step,step_code:r.step_code,code:r.code,warnings:r.warnings,operation_id:r.operation_id,
     expected_revision:r.expected_revision,partial_effects:r.partial_effects,retry_policy:r.retry_policy
   }))
   const t=totals(rows)
@@ -91,7 +98,7 @@ export function replayMetrics({root,sessions,codeRoot,files}){
     const rows=lines.map((s,i)=>{
       const {op,fields,r}=JSON.parse(s)
       check(op&&fields&&r?.status,'Invalid trace row')
-      return {legacy:true,n:i+1,op,...outcome(r),request_bytes:bytes({op,fields}),payload_bytes:bytes(r),
+      return {legacy:true,n:i+1,op,...outcome(r,false,op,fields),request_bytes:bytes({op,fields}),payload_bytes:bytes(r),
         rescued:op==='kompas_disconnect'?r.result?.owned_instance_shutdown?.rescue_copies?.length??0:0}
     })
     return {id,rows}
