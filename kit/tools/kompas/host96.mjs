@@ -178,7 +178,9 @@ export async function runOwned(host,task,available=freeCAD){
     const dir=fs.mkdtempSync(join(paths.folder,'kontur96-'))
     result=await task({app,dir,invoke})
     ensure(!stopped(),'CHANNEL_STOPPED')
-  }catch(e){error=e}
+  }catch(cause){
+    error=cause instanceof Error ? cause : new Error('Owned task rejected', {cause})
+  }
   if(!stopped()){
     try{
       await own()

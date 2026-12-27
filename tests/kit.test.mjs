@@ -96,3 +96,42 @@ test('no acquisition with busy CAD, conflicting owner, unverified status or chan
   await assert.rejects(runOwned(host, null, () => false), /CAD_BUSY/)
   assert(!host.calls.includes('kompas_acquire_session'))
 })
+
+test('task rejection with a falsy reason survives CAD shutdown and session release', async t => {
+  const { mkdtempSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const folder = mkdtempSync(join(tmpdir(), 'kontur-owned-'))
+  t.after(() => rmSync(folder, { recursive: true, force: true }))
+  const host = fakeHost('free')
+  host.paths.folder = folder
+  host.stopped = () => false
+  let state = 'free'
+  const reply = result => ({ structuredContent: { status: 'succeeded', contract_version: '1.0', result } })
+  host.invoke = async name => {
+    switch (name) {
+      case 'kompas_session_status':
+        return reply({ host_pid: 7, session_state: state, can_acquire: state !== 'owned',
+          operations_needing_reconciliation: 0, this_host: { owns_session: state === 'owned',
+            generation: 1, active_calls: 0, document_state_unknown: false, releasing: false } })
+      case 'kompas_capabilities':
+        return reply({ host_pid: 7, server_version: host.serverVersion, writable_roots: [folder] })
+      case 'kompas_acquire_session':
+        state = 'owned'
+        return reply({ acquired: true, new_generation: true, generation: 1 })
+      case 'kompas_connect':
+        return reply({ ownership: 'launched', application_id: 'mock', process_id: 8,
+          version: '24.0.0.0', visible: false, open_document_count: 0 })
+      case 'kompas_disconnect':
+        return reply({ disconnected: true, owned_instance_shutdown: { process_exited: true } })
+      case 'kompas_release_session':
+        state = 'released'
+        return reply({ released: true, released_by_this_request: true })
+      default: assert.fail(name)
+    }
+  }
+  for (const reason of [undefined, null, false, 0, '']) {
+    await assert.rejects(runOwned(host, () => Promise.reject(reason), () => true),
+      e => e instanceof Error && e.cause === reason && e.proof.exited && e.proof.released)
+  }
+})
