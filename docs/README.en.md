@@ -1,14 +1,18 @@
-# Kontur for KOMPAS-3D · 1.5.1
+# Kontur for KOMPAS-3D · 1.5.2
 
-[1.5.1 pre-release](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.5.1) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
+[1.5.2 pre-release](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.5.2) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
 
-## New in 1.5.1
+## New in 1.5.2
+
+[Toolpath checks](toolpath.md) now account for OrcaSlicer 2.5.2 rounding a support layer label of 0.5105 mm to a motion height of 0.511 mm. Kontur records both heights and still stops on sloped deposition or ambiguous layers. The report shows whether parsing finished, how many checks completed, and how far a stroke entered a keep-out window. An edge hit alone cannot establish that a gap has closed.
+
+The reader completed 10 of 10 original test programs, up from 2 of 10 in 1.5.1. All 70 results matched an independent calculation, including three violations. [Release notes](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.5.2) · [Download ZIP](https://github.com/Vzdornik/kontur-cad/releases/download/v1.5.2/kontur-cad-1.5.2.zip) · [SHA-256](https://github.com/Vzdornik/kontur-cad/releases/download/v1.5.2/SHA256SUMS.txt)
+
+## Assembly example
 
 [Assembly composition](composition.md) turns a verified flat assembly and a user-defined parts map into make, print and purchase lists. If two components form one print, Kontur checks the merged body against the print STEP, including its orientation.
-
-This release fixes false confirmations for null reference files and incorrectly typed fields in CAD records. Single MCP operations also honor failed nested verification checks. If you relied on these checks in 1.4.0, repeat them with your original evidence.
 
 ## Quick start
 

@@ -22,7 +22,7 @@ test('tolerance | numeric controls, filtered combinations, pinned client and CLI
   run(0,python,'-I','-B','-X','utf8',join(kit,'examples/deviations.py'),'input')
   run(0,process.execPath,join(kit,'new-project.mjs'),'consumer')
   const {version, runTool} = await import(pathToFileURL(join(cwd,'consumer','kontur.mjs')))
-  assert.equal(version,'1.5.1')
+  assert.equal(version,'1.5.2')
   const bad = read('input/combined.json')
   bad.pairs[0].closure.id = 'a'
   writeFileSync(join(cwd,'input','invalid.json'),JSON.stringify(bad))

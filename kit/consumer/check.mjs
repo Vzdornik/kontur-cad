@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import {version,measurePart,client,partSession,assembly} from './kontur.mjs'
 
-assert.equal(version,'1.5.1')
+assert.equal(version,'1.5.2')
 assert.equal(typeof partSession,'function')
 assert.equal(typeof assembly,'function')
 const mock=v=>async name=>{

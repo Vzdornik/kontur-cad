@@ -9,9 +9,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from path_reader import Reader
+from path_reader import Reader, ORCA
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 SCOPE = "selected_print_paths"
 EPS = 1e-8
 
@@ -112,6 +112,26 @@ def window(points, stroke):
     return any(section(p,q,stroke) for p,q in ((o,a),(a,d),(d,b),(b,o)))
 
 
+def penetration(points, stroke):
+    """Shortest translation that removes overlap of a stroke capsule and a rectangle."""
+    o, a, b = points
+    corners = [o, a, b, plus(a, sub(b,o))]
+    ends = [stroke["start"], stroke["end"]]
+    radius = stroke["width_mm"]/2
+    # Faces of the Minkowski difference, plus directions of rounded corners.
+    axes = [sub(a,o), sub(b,o), perpendicular(sub(*ends))]
+    axes.extend(sub(c,p) for c in corners for p in ends)
+    depths = []
+    for axis in axes:
+        if math.hypot(*axis) <= EPS:
+            continue
+        axis = unit(axis)
+        rect = [dot(axis,c) for c in corners]
+        line = [dot(axis,p) for p in ends]
+        depths.append(radius + min(max(rect)-min(line), max(line)-min(rect)))
+    return max(0, min(depths))
+
+
 def spans(intervals, length):
     covered, gaps = [], []
     for a,b in sorted(intervals):
@@ -157,6 +177,8 @@ def inspect(check, xy, layer, z, strokes, issues):
     if issues:
         row["missing"].extend(issues)
     intervals = []
+    if kind=="empty":
+        row["overlaps"] = []
     for s in strokes:
         if s["family"]=="unknown" and family!="any":
             row["missing"].append(f"Строка {s['line']} — неизвестная роль")
@@ -170,6 +192,8 @@ def inspect(check, xy, layer, z, strokes, issues):
         if kind=="empty":
             if window(xy,s):
                 row["hits"].append(s["line"])
+                row["overlaps"].append(dict(line=s["line"], role=s["role"],
+                                             depth_mm=penetration(xy,s)))
         else:
             span = section(*xy,s)
             if span is not None:
@@ -185,11 +209,13 @@ def inspect(check, xy, layer, z, strokes, issues):
             row["status"] = "violation" if gaps else "clear_samples"
     elif row["hits"] or not row["missing"]:
         row["status"] = "violation" if row["hits"] else "clear_samples"
+        if row["hits"]:
+            row["finding"] = "Дорожка касается окна или заходит в него. Сплошное перекрытие не проверялось."
     return row
 
 
 def analyse(plan, folder):
-    require(set(plan)-{"sha256"}=={"name","gcode","part_to_bed","checks"} and
+    require(set(plan)-{"sha256","z_profile"}=={"name","gcode","part_to_bed","checks"} and
             all(isinstance(plan[k],str) and plan[k].strip() for k in ("name","gcode"))
             and isinstance(plan["checks"],list) and plan["checks"], "Нужна полная карта траекторий")
     frame = Frame(plan["part_to_bed"])
@@ -197,7 +223,9 @@ def analyse(plan, folder):
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     require("sha256" not in plan or digest==plan["sha256"], "Другая редакция G-кода")
-    parsed = Reader().parse(raw.decode("utf-8-sig").splitlines())
+    require("z_profile" not in plan or (plan["z_profile"]==ORCA and "sha256" in plan),
+            "Для фрагмента нужен известный профиль Z и SHA-256")
+    parsed = Reader(plan.get("z_profile")).parse(raw.decode("utf-8-sig").splitlines())
     layers = {l["layer"]:l for l in parsed["layers"]}
     by_layer = {n:[] for n in layers}
     error = 0
@@ -215,17 +243,21 @@ def analyse(plan, folder):
         names.add(c["id"])
         xy = probe(c,frame)
         for n,z in c["layers"]:
-            known = n in layers and abs(layers[n]["z_mm"]-z)<=1e-6
+            known = n in layers and (layers[n]["z_mm"]==z if "rounding" in layers[n]
+                                     else abs(layers[n]["z_mm"]-z)<=1e-6)
             issues = [] if known else ["Нет слоя с указанными номером и высотой Z"]
             if parsed["issues"]:
                 issues.append("Разбор программы неполный")
             if known and not layers[n]["height_mm"]:
                 issues.append("Нет высоты слоя")
-            checks.append(inspect(c,xy,n,z,by_layer[n] if known else [],issues))
+            row = inspect(c,xy,n,z,by_layer[n] if known else [],issues)
+            row["complete"] = not row["missing"]
+            checks.append(row)
     status = next(s for s in ("violation","unverified","clear_samples") if any(c["status"]==s for c in checks))
     return dict(version=VERSION, scope=SCOPE, python=sys.version.split()[0], status=status, plan=plan,
                 gcode_sha256=digest, frame_error_mm=error, physical_verified=False,
-                checks=checks, **parsed)
+                checks=checks, checks_total=len(checks), checks_complete=sum(c["complete"] for c in checks),
+                violations=sum(c["status"]=="violation" for c in checks), **parsed)
 
 
 def save(result, out):
@@ -262,6 +294,8 @@ def main():
         save(report,args.out)
         code = ("clear_samples","violation","unverified").index(report["status"])
         summary = dict(status=report["status"],report=str(args.out/"report.json"),counts=report["counts"])
+        for field in ("parse_complete","rounded_layers","checks_total","checks_complete","violations"):
+            summary[field] = report[field]
     except Exception as exc:
         code,summary = 3,dict(status="error",reason=str(exc))
     summary.update(scope=SCOPE,physical_verified=False,version=VERSION,code=code,

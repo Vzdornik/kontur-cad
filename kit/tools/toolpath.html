@@ -27,6 +27,7 @@ const num=x=>Number(x.toFixed(6)).toString()
 el('h1').textContent=data.plan.name
 el('#status').textContent=labels[data.status]+' · слоёв '+data.layers.length+' · дорожек '+data.counts.deposited
 el('#status').className=data.status
+add(el('header'),'p',(data.parse_complete?'Разбор завершён':'Разбор неполный')+' · проверено '+data.checks_complete+' из '+data.checks_total+' · нарушений '+data.violations+' · слоёв с округлением Z '+data.rounded_layers,data.parse_complete?'':'unverified')
 for(const e of data.issues)add(el('header'),'p','Строка '+e.line+' · '+e.reason,'unverified')
 const canvas=el('canvas'),ctx=canvas.getContext('2d')
 const palette={wall:'#3ac8bc',bridge:'#f9c95e',support:'#c599ff',fill:'#6c94b3',aux:'#718493'}
@@ -57,6 +58,11 @@ function select(c,i){
  el('#title').textContent=c.id+' · слой '+c.layer+' · Z '+num(c.z_mm)+' мм'
  const detail=el('#detail');detail.replaceChildren()
  add(detail,'strong',labels[c.status],c.status)
+ if(c.finding){
+  add(detail,'p',c.finding)
+  add(detail,'p','Окно XY (мм) — '+JSON.stringify(c.bed_xy))
+  for(const hit of c.overlaps)add(detail,'p','Строка '+hit.line+' · '+hit.role+' · глубина пересечения '+hit.depth_mm.toFixed(7)+' мм')
+ }
  if(c.kind==='cover'&&!c.missing.length)add(detail,'p','Не покрыто по требованию — '+num(c.missing_length_mm)+' мм')
  if(c.hits.length)add(detail,'p','Строки G-кода — '+c.hits.join(', '))
  if(c.narrow.length)add(detail,'p','Недостаточная ширина в строках '+c.narrow.join(', '),'violation')
