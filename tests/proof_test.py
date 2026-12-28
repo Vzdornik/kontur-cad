@@ -83,6 +83,16 @@ class Proofs(unittest.TestCase):
             with self.assertRaises(Unverified):
                 run({k:v for k,v in valid.items() if k!=key})
 
+    def test_supported_mcp(self):
+        for version in ("0.24.0", "0.25.0", "0.26.0", None):
+            sample = deepcopy(self.log)
+            sample["proof"]["mcp"] = version
+            if version in ("0.24.0", "0.25.0"):
+                sheet.check_sources(sample, self.files)
+            else:
+                with self.assertRaises(Unverified):
+                    sheet.check_sources(sample, self.files)
+
     def test_session_and_transfer_types(self):
         sheet.check_sources(self.log,self.files)
         for group,key,values in [

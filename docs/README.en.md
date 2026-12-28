@@ -1,8 +1,18 @@
-# Kontur for KOMPAS-3D · 1.5.2
+# Kontur for KOMPAS-3D · 1.6.1
 
-[1.5.2 pre-release](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.5.2) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
+[1.6.1 pre-release](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.6.1) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
+
+## New in 1.6.1
+
+- [Product mapping](product.md) links STEP components, STL meshes and instances on 3MF build plates. One STL can represent two guides. The report helps you spot a missing second copy and preview inspection sections.
+- The installer now downloads KompasMCP 0.25.0. Set `KONTUR_MCP_HOME` to the absolute path containing `current` and `config` to use an existing server, even when a private copy is present. In that case omit `-DownloadMcp`.
+- `runOwned` now propagates a rejected task even when the reason is `undefined`, `null`, `false`, `0` or an empty string. Shutdown and release status remain available in `proof`.
+
+All 65 automated tests passed. On KOMPAS-3D Home v24 we changed the selection in a remove-body feature, saved and reopened the part, then checked the STEP exports with CadQuery. The assembly test identified both planned collisions across seven positions.
+
+Thanks to [MarkinAndreyA](https://github.com/MarkinAndreyA) for [the fix and regression test](https://github.com/Vzdornik/kontur-cad/pull/1) and [the compatibility report](https://github.com/Vzdornik/kontur-cad/issues/2).
 
 ## New in 1.5.2
 
@@ -31,7 +41,7 @@ Run **node kit/kontur.mjs list** to see all ten tools. The local reports and mos
 
 ## CAD integration
 
-The CAD workflow also needs KOMPAS-3D v24 Home with COM API5 and .NET Runtime 10 x64. The installer can fetch a private KompasMCP 0.24.0 instance. The existing external 0.21.1 adapter remains available.
+The CAD workflow also needs KOMPAS-3D v24 Home with COM API5 and .NET Runtime 10 x64. The installer can fetch a private KompasMCP 0.25.0 instance. External 0.24.0 and 0.21.1 are also supported.
 
 ~~~powershell
 .\kit\install.ps1 -Download -DownloadMcp

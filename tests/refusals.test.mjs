@@ -136,7 +136,7 @@ test('thrown succeeded never counts as success',async()=>{
   assert.equal(meter.rows[0].status,'outcome_unknown')
   assert.equal(totals(meter.rows).failures,1)
 })
-for(const server_version of ['0.21.1','0.24.0'])test('client latch and summary '+server_version,async()=>{
+for(const server_version of ['0.21.1','0.24.0','0.25.0'])test('client latch and summary '+server_version,async()=>{
   let sends=0
   const invoke=async(op,q)=>{
     if(op==='kompas_capabilities')return reply({server_version})

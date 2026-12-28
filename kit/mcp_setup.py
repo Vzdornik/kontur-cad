@@ -6,11 +6,11 @@ import tempfile
 from urllib.request import urlopen
 from zipfile import ZipFile
 
-HOME = Path(__file__).resolve().parent / '.mcp-0.24.0'
-BASE = 'https://github.com/SergeySklyarov/Kompas3D-MCP/releases/download/v0.24.0/'
-ARCHIVE = 'KompasMCP-v0.24.0-win-x64.zip'
-ZIP_SHA = '7189db873444b6d6176f240f960beb51352e2f7864f9474c902afe356094a916'
-MANIFEST_SHA = '979eb48f7dee80ec759459233e623a19a735730a7146a21d490f1955d656eb4f'
+HOME = Path(__file__).resolve().parent / '.mcp-0.25.0'
+BASE = 'https://github.com/SergeySklyarov/Kompas3D-MCP/releases/download/v0.25.0/'
+ARCHIVE = 'KompasMCP-v0.25.0-win-x64.zip'
+ZIP_SHA = '4508e20702c0d10f827c859985e80bb821e36bd93064b578a8323fa4a6e8dd80'
+MANIFEST_SHA = 'ce526f6bb5617f8b463a53028a919abfe151c47c62a28075272c749dbb45ac3f'
 
 
 def fetch(folder, name, expected):

@@ -22,7 +22,7 @@ test('toolpath | path coverage, selected windows, pinned client and CLI',
   run(0,python,'-I','-B','-X','utf8',join(kit,'examples/paths.py'),'input')
   run(0,process.execPath,join(kit,'new-project.mjs'),'consumer')
   const {version, runTool} = await import(pathToFileURL(join(cwd,'consumer','kontur.mjs')))
-  assert.equal(version,'1.5.2')
+  assert.equal(version,'1.6.1')
   const bad = read('input/nominal.json')
   bad.checks = []
   writeFileSync(join(cwd,'input','invalid.json'),JSON.stringify(bad))

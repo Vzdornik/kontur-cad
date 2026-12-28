@@ -21,9 +21,11 @@ function absolute(path){
 }
 
 export function hostPaths(options={}){
-  const local=fileURLToPath(new URL('../../.mcp-0.24.0',import.meta.url))
-  const bundled=options.home==null && fs.existsSync(local)
-  const home=absolute(bundled?local:options.home??process.env.KONTUR_MCP_HOME??join(homedir(),'AppData/Local/KompasMCP'))
+  const selected=options.home??process.env.KONTUR_MCP_HOME
+  const local=v=>fileURLToPath(new URL('../../.mcp-'+v,import.meta.url))
+  const bundledVersion=selected==null?['0.25.0','0.24.0'].find(v=>fs.existsSync(local(v))):undefined
+  const bundled=bundledVersion!==undefined
+  const home=absolute(selected??(bundled?local(bundledVersion):join(homedir(),'AppData/Local/KompasMCP')))
   const host=absolute(options.host??(bundled?undefined:process.env.KONTUR_MCP_HOST)??join(home,'current/KompasMcp.Host.exe'))
   const config=absolute(options.config??(bundled?undefined:process.env.KONTUR_MCP_CONFIG)??join(home,'config/kompas-mcp.json'))
   const cfg=read(config)
@@ -32,7 +34,7 @@ export function hostPaths(options={}){
   ensure([...roots,...exports].every(p=>fs.statSync(p).isDirectory()),'MCP_ROOT')
   const folder=allowedRoot(absolute(options.folder??(bundled?undefined:process.env.KONTUR_SANDBOX)??roots[0]),roots)
   ensure(fs.statSync(folder).isDirectory(),'NOT_DIRECTORY')
-  return {host,config,folder,roots,exports,bundled}
+  return {host,config,folder,roots,exports,bundled,bundledVersion}
 }
 
 // One outstanding request. A late reply cannot be consumed by the next request.
@@ -122,9 +124,9 @@ export async function openHost(options={}){
   }
   try{
     const init=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},
-      clientInfo:{name:'kontur',version:'1.5.2'}})
+      clientInfo:{name:'kontur',version:'1.6.1'}})
     const serverVersion=init.serverInfo?.version
-    ensure(supported(serverVersion)&&(!paths.bundled||serverVersion==='0.24.0'),'MCP_VERSION')
+    ensure(supported(serverVersion)&&(!paths.bundled||serverVersion===paths.bundledVersion),'MCP_VERSION')
     child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'notifications/initialized',params:{}})+'\n')
     const invoke=async(name,args={})=>{
       try{return await rpc('tools/call',{name,arguments:args})}
@@ -140,6 +142,10 @@ export async function openHost(options={}){
 
 const freeCAD=()=>!/"(khome|kompas|kstudy)\.exe"/i.test(
   execFileSync('tasklist.exe',['/NH','/FO','CSV'],{windowsHide:true,timeout:10000}).toString())
+
+// MarkinAndreyA (PR #1). Promise rejection reasons can even be undefined.
+const asError=cause=>cause instanceof Error&&Object.isExtensible(cause)
+  ? cause : new Error('Owned session failed',{cause})
 
 // The caller owns the host. This function owns only the generation it acquired here.
 export async function runOwned(host,task,available=freeCAD){
@@ -178,7 +184,7 @@ export async function runOwned(host,task,available=freeCAD){
     const dir=fs.mkdtempSync(join(paths.folder,'kontur96-'))
     result=await task({app,dir,invoke})
     ensure(!stopped(),'CHANNEL_STOPPED')
-  }catch(e){error=e}
+  }catch(e){error=asError(e)}
   if(!stopped()){
     try{
       await own()
@@ -195,8 +201,9 @@ export async function runOwned(host,task,available=freeCAD){
       ensure(clear(last)&&!last.this_host.owns_session&&last.session_state==='released','RELEASE_STATUS')
       proof.released=true
     }catch(e){
-      if(error)error.cleanup=e.code??e.message
-      else error=e
+      const cleanup=asError(e)
+      if(error)error.cleanup=cleanup.code??cleanup.message
+      else error=cleanup
     }
   }
   if(error)throw Object.assign(error,{proof})

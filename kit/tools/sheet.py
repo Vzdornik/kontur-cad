@@ -211,7 +211,7 @@ def check_pdf(path, python, xyz):
 
 def check_sources(log, files):
     proof = log["proof"]
-    require(isinstance(proof,dict) and proof.get("mcp")=="0.24.0" and proof.get("cad")=="24.0.0.0"
+    require(isinstance(proof,dict) and proof.get("mcp") in ("0.24.0","0.25.0") and proof.get("cad")=="24.0.0.0"
             and type(proof.get("rescued")) is int and proof["rescued"]==0
             and all(proof.get(k) is True for k in ("launched","owned","released","exited")),
             "Не подтверждены запуск, владение и завершение сеанса")

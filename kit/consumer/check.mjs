@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url'
 import {execFileSync} from 'node:child_process'
 import {version,measurePart,client,partSession,assembly} from './kontur.mjs'
 
-assert.equal(version,'1.5.2')
+assert.equal(version,'1.6.1')
 assert.equal(typeof partSession,'function')
 assert.equal(typeof assembly,'function')
 const mock=v=>async name=>{
@@ -15,6 +15,8 @@ const mock=v=>async name=>{
 }
 await client(mock('0.21.1'),'mock')
 await client(mock('0.24.0'),'mock')
+await client(mock('0.25.0'),'mock')
+await assert.rejects(client(mock('0.26.0'),'mock'),/KompasMCP/)
 await assert.rejects(client(mock('0.24.1'),'mock'),/KompasMCP/)
 const path=join(mkdtempSync(join(tmpdir(),'kontur-rc-')),'plate.step')
 execFileSync(process.env.KONTUR_PYTHON,['-I','-B',fileURLToPath(new URL('sample.py',import.meta.url)),path],{windowsHide:true})
@@ -25,5 +27,5 @@ const p=measurePart(path,expected)
 const wrong=structuredClone(expected)
 wrong.bores[0][0]+=1
 assert.throws(()=>measurePart(path,wrong),e=>/bore|drill|hole|отверст|присад/i.test(String(e.stderr)))
-console.log(JSON.stringify({version,controls:['MCP 0.21.1 mock','MCP 0.24.0 mock','MCP 0.24.1 rejected','offset rejected'],
+console.log(JSON.stringify({version,controls:['MCP 0.21.1 mock','MCP 0.24.0 mock','MCP 0.25.0 mock','MCP 0.26.0 rejected','MCP 0.24.1 rejected','offset rejected'],
   volume:p.volume_mm3,bores:p.bores.length,cad:false}))
