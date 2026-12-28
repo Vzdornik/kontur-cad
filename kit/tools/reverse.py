@@ -13,8 +13,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import printcheck as pc
 import stepdiff as sd
+import proof_json
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 CODES = {"consistent": 0, "difference": 1, "incomplete": 2, "unverified": 2}
 CLASSES = ("background", "within", "borderline", "different", "unknown")
 require = sd.require
@@ -181,9 +182,11 @@ def series(src,dst,surface,card,n,forward,guard):
 
 def check_native(native, evidence, step_hash):
     """Bind the measurement to a previously reopened M3D and its STEP export (0.6)."""
-    record = pc.read_card(evidence)
+    record = proof_json.load_object(evidence)
     saved = record["reopened"]
-    require(saved["solid"] and saved["bodies"]==1, "Не подтверждено повторное открытие детали")
+    require(isinstance(saved,dict) and saved.get("solid") is True and
+            type(saved.get("bodies")) is int and saved["bodies"]==1,
+            "Не подтверждено повторное открытие одного тела детали")
     digest = pc.sha(Path(native).read_bytes())
     require(digest==record["files"]["m3d"]["sha256"] and step_hash==record["files"]["step"]["sha256"],
             "M3D и STEP расходятся с протоколом экспорта")

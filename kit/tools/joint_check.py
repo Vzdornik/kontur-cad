@@ -12,6 +12,7 @@ HERE=Path(__file__).resolve().parent
 sys.path[:0]=[str(HERE),str(HERE/"kompas")]
 import stepdiff as sd
 import printcheck as pc
+import proof_json
 from verify06 import mesh
 
 require=sd.require
@@ -201,8 +202,18 @@ def inspect_geometry(base,lid,assembly,p):
                 collisions=len(hits),base_residual_mm3=diff,base_volume_mm3=v,lid_volume_mm3=u)
 
 
-def check(folder,p,reference=None):
+def check(folder,p,reference=proof_json.OMITTED):
     folder=Path(folder)
+    if reference is not proof_json.OMITTED:
+        require(isinstance(reference,dict) and reference.get("status")=="pass"
+                and proof_json.same_document(reference.get("card"),p)
+                and isinstance(reference.get("files"),dict)
+                and isinstance(reference.get("assembly"),dict),
+                "Неполный исходный отчёт или другая карта")
+        for name in ("base","lid","coupon","coupon-lid"):
+            pair=reference["files"].get(name)
+            require(isinstance(pair,dict) and all(isinstance(pair.get(ext),dict) for ext in ("step","stl")),
+                    "Нет исходной пары STEP/STL для "+name)
     bodies,files={},{}
     for name in ("base","lid","coupon","coupon-lid"):
         bodies[name],files[name]=read(folder,name)
@@ -213,12 +224,10 @@ def check(folder,p,reference=None):
         sd.describe(obj)
     fit=inspect_geometry(bodies["base"],bodies["lid"],assembly,p)
     strip=coupon_checks(bodies["coupon"],bodies["coupon-lid"],p)
-    if reference is not None:
-        require(reference["status"]=="pass" and reference["card"]==p,
-                "Карта не совпала с исходным отчётом")
+    if reference is not proof_json.OMITTED:
         for name,pair in files.items():
             for ext,record in pair.items():
-                require(reference["files"][name][ext]["sha256"]==record["sha256"],
+                require(reference["files"][name][ext].get("sha256")==record["sha256"],
                         f"Другая редакция {name}.{ext}")
-        require(reference["assembly"]["sha256"]==info["sha256"],"Другая редакция assembly.step")
+        require(reference["assembly"].get("sha256")==info["sha256"],"Другая редакция assembly.step")
     return dict(status="pass",files=files,assembly=info,fit=fit,coupon=strip)

@@ -1,8 +1,14 @@
-# Kontur for KOMPAS-3D · 1.4.0
+# Kontur for KOMPAS-3D · 1.5.1
 
-1.4.0 pre-release for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
+[1.5.1 pre-release](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.5.1) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
+
+## New in 1.5.1
+
+[Assembly composition](composition.md) turns a verified flat assembly and a user-defined parts map into make, print and purchase lists. If two components form one print, Kontur checks the merged body against the print STEP, including its orientation.
+
+This release fixes false confirmations for null reference files and incorrectly typed fields in CAD records. Single MCP operations also honor failed nested verification checks. If you relied on these checks in 1.4.0, repeat them with your original evidence.
 
 ## Quick start
 

@@ -13,8 +13,9 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import stepdiff as sd
 import joint_check as verify
+import proof_json
 
-VERSION="0.2.0"
+VERSION="0.2.1"
 FIELDS=set("""insert screw size_mm wall_mm lid_mm plug_mm inset_mm boss_mm depth_mm
            compensation_mm side_gap_mm relief_gap_mm through_mm installer_mm driver_mm""".split())
 INSERT="TC-M3x5.7"
@@ -176,7 +177,7 @@ def main():
             raise ValueError("--reference применяется только с --verify")
         p=read_card(args.card)
         if args.verify:
-            reference=json.loads(args.reference.read_bytes()) if args.reference else None
+            reference=proof_json.load_object(args.reference) if args.reference is not None else proof_json.OMITTED
             result=verify.check(args.verify,p,reference)
         else:
             result=generate(p,args.out)

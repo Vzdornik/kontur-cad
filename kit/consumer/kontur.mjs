@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const pin=JSON.parse(fs.readFileSync(new URL('./kontur.lock.json',import.meta.url),'utf8').replace(/^\uFEFF/,''))
-assert.equal(pin.version,'1.4.0','Unsupported Kontur release')
+assert.equal(pin.version,'1.5.1','Unsupported Kontur release')
 const root=fs.realpathSync(resolve(fileURLToPath(new URL('.',import.meta.url)),pin.root))
 function checked(file,digest){
   const path=fs.realpathSync(join(root,file))

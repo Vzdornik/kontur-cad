@@ -1,4 +1,4 @@
-# КБ «Контур» · 1.4.0
+# КБ «Контур» · 1.5.1
 
 **Для готовых файлов без КОМПАСа** выполните в этом каталоге в PowerShell `.\install.ps1 -Download -GeometryOnly`, затем `node kontur.mjs demo ..\demo-01`. Проверка установки — `.\doctor.ps1 -Offline`. Общая точка входа для проверок в проекте — runTool из kontur.mjs. [Руководство по десяти командам](../docs/checks.md).
 

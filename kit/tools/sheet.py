@@ -18,9 +18,11 @@ import ezdxf
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import handoff as ho
+import proof_json as proof_doc
 from stepdiff import bounds, read_shape, cq, require
 
-VERSION = "0.2.0"
+VERSION = "0.3.1"
+COMPOSITION_VERSION = "0.3.0"  # Unchanged composition calculation and report schema.
 E = HERE.parent / "evidence"
 PDF_PY = Path(sys.executable)
 KEYS = ("case07-nominal", "case07-large", "hinge08-nominal")
@@ -137,23 +139,23 @@ def example(key, bom, work):
 
 
 def check_views(log, small, large):
-    require(log["rebuild"] and small!=large, "Нет подтверждения изменения")
+    require(log["rebuild"] is True and small!=large, "Нет подтверждения изменения")
     for stage, rows in log["snapshots"].items():
         x,y,z = small if stage in ("views","before") else large
         require([v["number"] for v in rows]==[1,2,3] and
-                [v["projection_link"] for v in rows]==[False,True,True], "Связь проекций")
+                proof_doc.same_document([v["projection_link"] for v in rows],[False,True,True]), "Связь проекций")
         for v, wh in zip(rows, ([x,y],[x,z],[z,y])):
             w = [round(b-a,4) for a,b in zip(v["contour_min"],v["contour_max"])]
             require(w==wh and v["scale"]==1, "Контур вида "+stage)
             lo,hi = v["gabarit_min"],v["gabarit_max"]
             require(20<=lo[0]<hi[0]<=415 and 60<=lo[1]<hi[1]<=278, "Выход за рабочую рамку")
     require(set(log["snapshots"])=={"views","before","after","final"}, "Не хватает замера")
-    require(log["stamp"]==STAMP and log["texts"]==4 and not log["overlap"], "Надписи")
+    require(log["stamp"]==STAMP and log["texts"]==4 and log["overlap"]==[], "Надписи")
     x,y,z = large
     anchors = [(1,[0,y],[x,y],x),(1,[0,0],[0,y],y),(3,[0,y],[z,y],z)]
     require(len(log["dimensions"])==3, "Число размеров")
     for d, (v,a,b,value) in zip(log["dimensions"], anchors):
-        require(d["view"]==v and d["kind"]=="linear" and d["valid"] and not d["caption_overridden"]
+        require(d["view"]==v and d["kind"]=="linear" and d["valid"] is True and d["caption_overridden"] is False
                 and d["point1"]==a and d["point2"]==b and d["caption"]==f"{value:g}"
                 and d["value_mm"]==d["nominal_mm"]==value, "Размер или его привязка")
 
@@ -209,10 +211,15 @@ def check_pdf(path, python, xyz):
 
 def check_sources(log, files):
     proof = log["proof"]
-    require(proof["mcp"]=="0.24.0" and proof["cad"]=="24.0.0.0" and not proof["rescued"]
-            and all(proof[k] for k in ("launched","owned","released","exited")), "Сеанс")
+    require(isinstance(proof,dict) and proof.get("mcp")=="0.24.0" and proof.get("cad")=="24.0.0.0"
+            and type(proof.get("rescued")) is int and proof["rescued"]==0
+            and all(proof.get(k) is True for k in ("launched","owned","released","exited")),
+            "Не подтверждены запуск, владение и завершение сеанса")
     pdf, export = log["pdf"],log["export"]
-    require(pdf["code"]==1 and pdf["localViews"]==3 and pdf["unchanged"] and export["unchanged"],
+    require(isinstance(pdf,dict) and isinstance(export,dict)
+            and type(pdf.get("code")) is int and pdf["code"]==1
+            and type(pdf.get("localViews")) is int and pdf["localViews"]==3
+            and pdf.get("unchanged") is True and export.get("unchanged") is True,
             "Нет подтверждения переноса")
     require(pdf["files"]=={k:digest(files[k]) for k in ("case.pdf","case.cdw","case.a3d","body.m3d","lid.m3d")}
             and all(digest(files["case."+s])==export[s] for s in ("cdw","dxf")), "Подмена редакции")
@@ -320,12 +327,12 @@ def unpack(raw):
         return files
 
 
-def verify_archive(raw, python, trusted=None):
+def verify_archive(raw, python, trusted=proof_doc.OMITTED):
     """Check the delivered revision from its own files. Never consult the test repository."""
     files = unpack(raw)
     manifest = json.loads(files["manifest.json"],object_pairs_hook=ho.unique)
-    if trusted is not None:
-        require(manifest==trusted,"Отличие от внешнего манифеста")
+    if trusted is not proof_doc.OMITTED:
+        require(proof_doc.same_document(manifest,trusted),"Отличие от внешнего манифеста")
     require(manifest["revision"]==LARGE and manifest["designation"]==STAMP["2"],"Редакция или обозначение")
     log = json.loads(files["capture.json"],object_pairs_hook=ho.unique)
     if not log.get("proof") or not log.get("pdf") or not log.get("export"):
@@ -381,17 +388,23 @@ class MissingEvidence(Exception):
 
 def archive_csv(args):
     """Derive a parts list only from a successfully verified delivery."""
+    spec = getattr(args, "composition", None)
     if not args.plan or not args.out or args.out.exists():
-        raise ValueError("Укажите --plan и новый файл CSV в --out")
-    plan = ho.load(args.plan)
+        raise ValueError("Укажите --plan и новый путь --out")
+    raw_plan = args.plan.read_bytes()
+    plan = json.loads(raw_plan.decode("utf-8-sig"), object_pairs_hook=ho.unique)
     probe = ho.load(args.probe) if args.probe else None
     result = ho.Audit(plan).run(args.archive, probe)
     if result["status"] != ho.PASS:
         return dict(status=result["status"], package=result["package_status"],
-                    native=result["native_status"], report=None)
+                    native=result["native_status"], report=None,
+                    issues=[r["code"] for r in result["checks"] if r["status"]!=ho.PASS][:12])
     assembly, = (n for n in plan["files"] if n.endswith(".a3d"))
     rows = []
-    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(args.archive) as z:
+    raw = args.archive.read_bytes()
+    require(digest(raw)==result["archive"], "ZIP изменён после проверки")
+    with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(io.BytesIO(raw)) as z:
+        shapes = {}
         for i, (name, qty) in enumerate(sorted(result["bom"].items()), 1):
             for label in (assembly,name):
                 require(label.strip() and label.lstrip()[0] not in "=+-@", "Недопустимое имя для CSV")
@@ -400,8 +413,14 @@ def archive_csv(args):
             require(digest(payload)==plan["files"][step], "Изменён STEP")
             file = Path(tmp)/"part.step"
             file.write_bytes(payload)
+            shape = ho.sd.read_step(file)[0]
+            shapes[name[:-4]] = shape
             rows.append(dict(position=i,file=name,name=name[:-4],qty=qty,
-                             xyz=size(read_shape(file)[0]),sha256=plan["files"][name]))
+                             xyz=size(shape),sha256=plan["files"][name]))
+        if spec:
+            import sheet_composition as composition
+            return composition.generate(spec,args.out,plan,digest(raw_plan),result,assembly,
+                                        rows,shapes,csv_parts(rows,assembly),COMPOSITION_VERSION)
     with args.out.open("xb") as out:
         out.write(csv_parts(rows, assembly))
     return dict(status="pass",parts=len(rows),instances=sum(result["bom"].values()),
@@ -413,8 +432,8 @@ def execute(args):
         if args.replay or args.manifest:
             raise ValueError("Для --archive нужны --plan и --probe")
         return archive_csv(args)
-    if args.plan or args.probe:
-        raise ValueError("Для --plan и --probe нужен --archive")
+    if args.plan or args.probe or getattr(args, "composition", None):
+        raise ValueError("Для --plan, --probe и --composition нужен --archive")
     if args.manifest and not args.verify:
         raise ValueError("--manifest применяется с --verify")
     if args.replay and not args.verify:
@@ -430,7 +449,8 @@ def execute(args):
         return dict(status="pass",parts=len(info["parts"]),instances=info["count"],report=str(args.out))
     if args.verify:
         raw = args.verify.read_bytes()
-        files,log = verify_archive(raw,args.pdf_python,ho.load(args.manifest) if args.manifest else None)
+        trusted = proof_doc.load_object(args.manifest) if args.manifest is not None else proof_doc.OMITTED
+        files,log = verify_archive(raw,args.pdf_python,trusted)
         if args.replay:
             try:
                 rebuilt = generate(log,{k:files[k] for k in DRAWING},args.pdf_python)
@@ -459,6 +479,7 @@ def main():
     mode.add_argument("--archive",type=Path,help="Плоская сборка ZIP → ведомость CSV")
     parser.add_argument("--plan",type=Path)
     parser.add_argument("--probe",type=Path)
+    parser.add_argument("--composition",type=Path,help="Карта изготовления и закупки для --archive. В --out укажите новый каталог")
     mode.add_argument("--live-dir",type=Path)
     mode.add_argument("--verify",type=Path)
     mode.add_argument("--bom",choices=KEYS)
@@ -467,7 +488,8 @@ def main():
     parser.add_argument("--capture",type=Path,default=E/"sheet01/capture.json")
     parser.add_argument("--out",type=Path)
     args = parser.parse_args()
-    scope = "parts_list" if args.bom or args.archive else "drawing_replay" if args.replay else "drawing_package"
+    scope = ("assembly_composition" if args.composition else "parts_list" if args.bom or args.archive
+             else "drawing_replay" if args.replay else "drawing_package")
     try:
         summary = execute(args)
         code = ho.CODES[summary["status"]]

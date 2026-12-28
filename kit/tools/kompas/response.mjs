@@ -1,6 +1,6 @@
 // Shared by the transport and its independent meter. Keep the original reply immutable.
 const canonical=s=>String(s??'').replace(/\s/g,'')
-const passed=v=>v?.verification?.checks==null ||
+const passed=v=>v?.verification?.checks===undefined ||
   (Array.isArray(v.verification.checks)&&v.verification.checks.every(c=>c?.passed===true))
 const failedStatus=(status,write)=>['queued','running','outcome_unknown','failed','cancelled'].includes(status)
   ?status:write?'outcome_unknown':'failed'
@@ -32,7 +32,7 @@ export function validateReply(r,tool,fields={},toolError=false){
     const effects=Array.isArray(run?.partial_effects)?run.partial_effects:[]
     const partial=effects.length||run?.partial_effects===true||r?.partial_effects===true?
       true:error?.partial_effects??null
-    const bad=r?.verification?.checks
+    const bad=passed(r)?r?.result?.verification?.checks:r?.verification?.checks
     const reason=Array.isArray(bad)?bad.find(c=>c?.passed!==true)?.name:null
     throw Object.assign(Error([status,code,error?.code,error?.message,reason,step?.step_id].filter(Boolean).join(' ')),{
       code:r?.error?.code??code,status,response_status:original,operation_id:fields.operation_id??r?.operation_id,
@@ -45,6 +45,8 @@ export function validateReply(r,tool,fields={},toolError=false){
   const badStep=steps.find(s=>!s||s.status!=='succeeded'||s.error||!passed(s)||!passed(s.result))
   if(toolError||r?.status!=='succeeded'||r.error)fail('RESPONSE_ERROR',badStep)
   if(!passed(r))fail('VERIFICATION_FAILED',badStep)
+  // A read of operation_status reports the original operation, not a new mutation.
+  if(!scenario&&tool!=='kompas_operation_status'&&!passed(r.result))fail('VERIFICATION_FAILED')
   if(isWrite(tool,fields)){
     if(r.operation_id!=null&&r.operation_id!==fields.operation_id)fail('OPERATION_MISMATCH')
     if(fields.document_id&&r.document_id&&r.document_id!==fields.document_id&&!scenario)fail('DOCUMENT_MISMATCH')
