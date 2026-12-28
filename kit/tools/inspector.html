@@ -36,6 +36,7 @@ footer{padding:16px 0;overflow-wrap:anywhere}code{font-size:13px}summary{cursor:
 <body>
 <header><span>КОНТУР &nbsp; / &nbsp; ИНЖЕНЕРНЫЙ ИНСПЕКТОР</span><span id="ver"></span></header>
 <div class="line"><div><h1 id="file"></h1><p class="muted" id="card"></p></div><b id="status"></b></div>
+<section id="outcomes"></section>
 <div class="grid">
 <section><div class="line"><h2>Сечение XY</h2><select aria-label="Плоскость сечения" id="planes"></select></div>
 <svg role="img" aria-label="Наложение контуров карты и модели"></svg>
@@ -62,6 +63,18 @@ function fmt(v){
 $("#ver").textContent="STEP   /   "+d.version;
 $("#file").textContent=d.model.name;$("#card").textContent=d.spec.name;
 $("#status").className="tag "+d.status;$("#status").textContent=names[d.status];
+const outcomes=$("#outcomes");
+add(outcomes,"span","Геометрия · "+names[d.geometry_status],"tag "+d.geometry_status);
+add(outcomes,"span","Материал · "+names[d.material_status],"tag "+d.material_status);
+if(d.base){
+ add(outcomes,"p",d.base.needs_selection?"Уточните base_id. Кандидаты — "+d.base.candidates.join(", "):
+    "База · "+d.base.selected+"　|　Глубины от входной грани вдоль локальной Z");
+ if(d.base.local_to_step){
+  const det=add(outcomes,"details","");
+  add(det,"summary","Матрицы и контроль обратного преобразования");
+  add(det,"pre",JSON.stringify(d.base,null,2));
+ }
+}
 $("#summary").textContent=d.counts.fail?"Нарушено требований · "+d.counts.fail:d.counts.unverified?"Нужны дополнительные данные":"Все требования карты выполнены";
 const sorted=["fail","unverified","pass"].flatMap(k=>d.checks.filter(r=>r.status===k));
 for(const r of sorted){
@@ -111,7 +124,7 @@ function draw(){
 if(d.sections.length){
  d.sections.forEach((s,i)=>add(planes,"option","Z = "+fmt(s.actual.z)+" мм").value=i);
  planes.onchange=draw;draw();
-}else{$("section").replaceChildren();add($("section"),"p","Нет подтверждённых сечений. Причины указаны в протоколе.")}
+}else{$(".grid section").replaceChildren();add($(".grid section"),"p","Нет подтверждённых сечений. Причины указаны в протоколе.")}
 $("#source").textContent=d.source||"Материал по документам не подтверждён.";
 if(Object.keys(d.model.style_issues||{}).length)$("#warning").textContent="Замечания к оформлению STEP · "+JSON.stringify(d.model.style_issues);
 $("#meta").style.whiteSpace="pre-wrap";

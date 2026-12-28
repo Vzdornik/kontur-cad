@@ -1,4 +1,4 @@
-"""Kontur. Adaptive discrete inspection of one rigid rotation or translation."""
+"""Kontur. Sample a single move or an ordered sequence of rigid group moves."""
 import argparse
 import itertools
 import json
@@ -9,6 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import stepdiff as sd
+import motion_phases as phases
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 
 VERSION = "0.2.0"
@@ -30,7 +31,7 @@ def direction(v):
     return [x/math.hypot(*v) for x in v]
 
 
-def validate(plan):
+def validate_single(plan):
     require(set(plan)=={"name","parts","pairs","motion"} and isinstance(plan["name"],str)
             and plan["name"].strip(), "Проверьте состав карты")
     parts=plan["parts"]
@@ -62,6 +63,13 @@ def validate(plan):
                 and not (rule["min_mm"] and rule["allow_touch"]), "Уточните зазор и допустимость касания")
         remaining.remove(frozenset(ids))
     require(not remaining, "Нужны правила для всех пар")
+
+
+def validate(plan):
+    if "phases" in plan:
+        phases.validate(plan, validate_single)
+    else:
+        validate_single(plan)
 
 
 def read_plan(file):
@@ -97,7 +105,7 @@ def move(shape,m,q):
     return shape.rotate(tuple(p),tuple(x+t for x,t in zip(p,unit)),q)
 
 
-def measure(a,b,rule):
+def measure(a,b,rule,roundoff_mm=0.):
     """Minimum distance alone cannot distinguish overlap and tangency."""
     calc=BRepExtrema_DistShapeShape(a.wrapped,b.wrapped)
     require(calc.IsDone() and calc.NbSolution()>0, "Не удалось измерить расстояние")
@@ -108,7 +116,7 @@ def measure(a,b,rule):
         _,common=sd.boolean(a,b,sd.BRepAlgoAPI_Common)
         volume=common["volume_mm3"]
     kind=("overlap" if volume>0 else "touch" if gap<=EPS else
-          "low" if gap<rule["min_mm"] else "free")
+          "low" if rule["min_mm"]-gap>roundoff_mm else "free")
     bad=kind in ("low","overlap") or (kind=="touch" and not rule["allow_touch"])
     return dict(gap_mm=gap,volume_mm3=volume,kind=kind,bad=bad,
                 closest_mm=[calc.PointOnShape1(1).Coord(),calc.PointOnShape2(1).Coord()])
@@ -154,7 +162,7 @@ def runs(rows):
     return result
 
 
-def inspect_pair(shapes,rule,m,budget):
+def inspect_pair(shapes,rule,m,budget,intervals=None,roundoff_mm=0.):
     u,v=rule["ids"]
     a,b=shapes[u],shapes[v]
     active=m["moving"] in (u,v)
@@ -168,20 +176,30 @@ def inspect_pair(shapes,rule,m,budget):
                 return None
             left=move(a,m,q) if u==m["moving"] else a
             right=move(b,m,q) if v==m["moving"] else b
-            cache[q]=dict(q=q,**measure(left,right,rule))
+            cache[q]=dict(q=q,**measure(left,right,rule,roundoff_mm))
         return cache[q]
     count=math.ceil(abs(end-start)/m["step"])
     grid=[start+sign*i*m["step"] for i in range(count) if i*m["step"]<abs(end-start)]+[end]
     if not active:
         grid=[start]
+    if intervals is not None and len(grid)>budget:
+        # Preserve both ends even if the requested coarse grid cannot fit.
+        grid=[start,end]
+        uncertain.append([start,end,"coarse_budget"])
     require(len(grid)<=budget, "Лимит меньше числа исходных точек")
     for q in grid:
         sample(q)
+    def record(x,y,state,**data):
+        if intervals is not None:
+            intervals.append(dict(start=x,end=y,state=state,**data))
+    if not active:
+        record(start,end,"rigid_relative",kind=cache[start]["kind"])
     def refine(x,y):
         left,right=cache[x],cache[y]
         length=abs(x-y)
         # Focus on first loss of gap/contact. A sampled overlap run may hide a release.
         if left["kind"]==right["kind"]=="overlap":
+            record(x,y,"sampled_overlap")
             return
         if left["kind"]==right["kind"] and left["kind"] in ("free","low"):
             target=rule["min_mm"] if left["kind"]=="free" else 0
@@ -190,14 +208,19 @@ def inspect_pair(shapes,rule,m,budget):
             lower=max(floor,(total-speed*length)/2)
             upper=(total+speed*length)/2
             if lower>target+EPS and (left["kind"]=="free" or upper<rule["min_mm"]-EPS):
+                record(x,y,"bounded_"+left["kind"],lower_mm=lower,upper_mm=upper)
                 return
         if length<=m["resolution"]:
             if left["kind"]==right["kind"]:
                 uncertain.append([x,y,"resolution"])
+                record(x,y,"resolution")
+            else:
+                record(x,y,"transition")
             return
         middle=(x+y)/2
         if sample(middle) is None:
             uncertain.append([x,y,"budget"])
+            record(x,y,"budget")
             return
         refine(x,middle)
         refine(middle,y)
@@ -217,6 +240,8 @@ def inspect_pair(shapes,rule,m,budget):
 def analyse(plan,folder,budget=4096):
     validate(plan)
     shapes,info=parts_at_zero(plan,folder)
+    if "phases" in plan:
+        return phases.analyse(plan,shapes,info,budget,move,inspect_pair,EPS,sd)
     pairs=[]
     for rule in plan["pairs"]:
         try:
@@ -232,7 +257,7 @@ def analyse(plan,folder,budget=4096):
 
 def save(result,out):
     payload=json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)
-    template=(HERE/"motion.html").read_text(encoding="utf-8")
+    template=(HERE/("motion_phases.html" if "phases" in result else "motion.html")).read_text(encoding="utf-8")
     page=template.replace("__DATA__",json.dumps(result,ensure_ascii=False,allow_nan=False).replace("<",r"\u003c"))
     out=Path(out)
     out.mkdir(parents=True,exist_ok=False)
@@ -246,15 +271,19 @@ def main():
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--budget",type=int,default=4096)
     args=parser.parse_args()
+    version=VERSION
     try:
-        result=analyse(read_plan(args.plan),args.plan.parent,args.budget)
+        plan=read_plan(args.plan)
+        if "phases" in plan:
+            version=phases.VERSION
+        result=analyse(plan,args.plan.parent,args.budget)
         save(result,args.out)
         code = CODES[result["status"]]
         summary = dict(status=result["status"],report=str(args.out/"report.json"),
                        continuous_proof=result["continuous_proof"])
     except Exception as exc:
         code, summary = 3, dict(status="error",reason=str(exc))
-    summary.update(scope="sampled_motion",code=code,version=VERSION,
+    summary.update(scope="sampled_motion",code=code,version=version,
                    decision=("pass","finding","unverified","error")[code])
     print(json.dumps(summary,ensure_ascii=False))
     return code

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Контур · Траектории печати</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;background:#eef3f6;color:#183346;margin:auto;max-width:1180px;padding:20px}
+header,section{background:white;border-radius:12px;padding:20px;margin-bottom:12px}header{border-top:5px solid #29647b}
+h1,h2,p{margin:4px 0 10px}small{letter-spacing:.1em}main{display:grid;grid-template-columns:minmax(310px,2fr) 3fr;gap:12px}section{min-width:0}
+button{display:block;width:100%;margin:5px 0;text-align:left;border:1px solid #dfe6ea;background:#fff;border-radius:7px;padding:11px;cursor:pointer;font:inherit}
+button[aria-pressed=true],button:hover{background:#e8f4fa;border-color:#487e9a}button span{display:block;font-size:.88em}
+#list{max-height:68vh;overflow:auto}canvas{width:100%;background:#102e42;display:block;border-radius:8px}#legend{font-size:.88em;margin:8px 0}
+.violation{color:#ab3023}.clear_samples{color:#096853}.unverified{color:#905600}#detail{overflow-wrap:anywhere}
+@media(max-width:780px){main{grid-template-columns:1fr}#list{max-height:250px}body{padding:10px}}
+</style>
+<header><small>КОНТУР　/　ТРАЕКТОРИИ ПЕЧАТИ</small><h1></h1><p id="status"></p>
+Заданные сечения G-кода. Форма расплава, прочность перемычки и снятие поддержек требуют физической пробы.</header>
+<main><section><h2>Проверки по слоям</h2><div id="list"></div></section>
+<section><h2 id="title"></h2><canvas width="1080" height="780" aria-label="Дорожки слоя в системе стола"></canvas>
+<p id="legend">Вид сверху · X вправо, Y вверх. Бирюзовый — стенка, жёлтый — мост, фиолетовый — опора. Белый пунктир — щуп. Красный — нарушение.</p>
+<div id="detail"></div></section></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data=JSON.parse(document.querySelector('#data').textContent)
+const el=id=>document.querySelector(id)
+function add(parent,tag,text,cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e}
+const labels={clear_samples:'В заданных сечениях замечаний нет',violation:'Нарушение',unverified:'Не подтверждено'}
+const num=x=>Number(x.toFixed(6)).toString()
+el('h1').textContent=data.plan.name
+el('#status').textContent=labels[data.status]+' · слоёв '+data.layers.length+' · дорожек '+data.counts.deposited
+el('#status').className=data.status
+for(const e of data.issues)add(el('header'),'p','Строка '+e.line+' · '+e.reason,'unverified')
+const canvas=el('canvas'),ctx=canvas.getContext('2d')
+const palette={wall:'#3ac8bc',bridge:'#f9c95e',support:'#c599ff',fill:'#6c94b3',aux:'#718493'}
+function draw(c){
+ const [a,b,d]=c.bed_xy
+ const points=d?[a,b,[b[0]+d[0]-a[0],b[1]+d[1]-a[1]],d,a]:[a,b]
+ const xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+ const x=Math.min(...xs),X=Math.max(...xs),y=Math.min(...ys),Y=Math.max(...ys)
+ const s=Math.min(960/(X-x+2.4),660/(Y-y+2.4))
+ const map=p=>[540+s*(p[0]-(X+x)/2),390-s*(p[1]-(Y+y)/2)]
+ ctx.clearRect(0,0,1080,780);ctx.lineCap='round'
+ function line(p,q,width,color,dash=[]){
+   ctx.beginPath();ctx.setLineDash(dash);ctx.lineWidth=width;ctx.strokeStyle=color
+   ctx.moveTo(...map(p));ctx.lineTo(...map(q));ctx.stroke()
+ }
+ const bad=new Set([...c.narrow,...(c.kind==='empty'?c.hits:[])])
+ for(const t of data.segments)if(t.layer===c.layer&&Math.abs(t.z_mm-c.z_mm)<1e-6&&t.width_mm)
+   line(t.start,t.end,t.width_mm*s,bad.has(t.line)?'#fa6153':palette[t.family]||'#849aaa')
+ for(let i=1;i<points.length;i++)line(points[i-1],points[i],4,'#ffffff',[10,10])
+ if(c.kind==='cover'&&c.status==='violation'){
+   const at=q=>a.map((v,i)=>v+(b[i]-v)*q/Math.hypot(b[0]-a[0],b[1]-a[1]))
+   for(const [lo,hi] of c.gaps_mm)line(at(lo),at(hi),9,'#ff6859')
+ }
+}
+const buttons=[]
+function select(c,i){
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+ el('#title').textContent=c.id+' · слой '+c.layer+' · Z '+num(c.z_mm)+' мм'
+ const detail=el('#detail');detail.replaceChildren()
+ add(detail,'strong',labels[c.status],c.status)
+ if(c.kind==='cover'&&!c.missing.length)add(detail,'p','Не покрыто по требованию — '+num(c.missing_length_mm)+' мм')
+ if(c.hits.length)add(detail,'p','Строки G-кода — '+c.hits.join(', '))
+ if(c.narrow.length)add(detail,'p','Недостаточная ширина в строках '+c.narrow.join(', '),'violation')
+ for(const reason of c.missing)add(detail,'p',reason,'unverified')
+ add(detail,'p','Координаты щупа на столе, мм　'+c.bed_xy.map(p=>p.map(num).join(', ')).join('  ·  '))
+ draw(c)
+}
+data.checks.forEach((c,i)=>{
+ const b=add(el('#list'),'button',c.id+' · слой '+c.layer+' · Z '+num(c.z_mm)+' мм')
+ add(b,'span',labels[c.status],c.status);buttons.push(b);b.onclick=()=>select(c,i)
+})
+const first=Math.max(0,data.checks.findIndex(c=>c.status===data.status));select(data.checks[first],first)
+</script></html>

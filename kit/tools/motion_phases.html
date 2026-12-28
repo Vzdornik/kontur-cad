@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контур · Механизмы 2.0</title>
+<style>
+*{box-sizing:border-box}body{max-width:1120px;padding:24px;margin:auto;background:#f3f5f6;color:#18324a;font:16px/1.5 system-ui}
+header,section{background:white;border-radius:12px;padding:22px;margin:12px 0}
+h1,h2,p{margin:4px 0 12px}small{letter-spacing:.1em}summary{cursor:pointer;padding:12px 0}
+details{border-top:1px solid #dfe6ea;overflow:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:7px;text-align:left;border-bottom:1px solid #dfe6ea;white-space:nowrap}th{background:#edf1f3}
+.violation{color:#ae3122}.unverified{color:#955700}.clear_samples{color:#006950}pre{white-space:pre-wrap}
+</style>
+<header><small>КОНТУР　/　МЕХАНИЗМЫ 2.0</small><h1></h1>
+<p>Дискретная проверка в мм и градусах. Минимум относится к измеренным положениям. Непрерывный ход целиком не подтверждён.</p></header>
+<main></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data=JSON.parse(document.querySelector('#data').textContent)
+const label={clear_samples:'В отсчётах нарушений нет',violation:'Нарушение',unverified:'Не проверено'}
+const cause={excluded:'Исключено',budget:'Лимит точек',coarse_budget:'Не хватило точек исходной сетки',resolution:'Предел разрешения',measurement_error:'Ошибка расчёта'}
+const states={...cause,bounded_free:'Подтверждён просвет',bounded_low:'Подтверждён недостаточный зазор',rigid_relative:'Постоянное положение в паре',transition:'Смена состояния',sampled_overlap:'Пересечение на обоих концах'}
+const kind={free:'Свободно',low:'Малый зазор',touch:'Касание',overlap:'Пересечение'}
+const head=document.querySelector('header'),main=document.querySelector('main')
+function add(parent,tag,text='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e}
+function table(parent,cols,rows){
+ const t=add(parent,'table')
+ for(const [i,row] of [cols,...rows].entries()){const tr=add(t,'tr');for(const v of row)add(tr,i?'td':'th',v)}
+}
+const num=x=>x==null?'—':Number(x.toPrecision(8)).toString()
+const xyz=p=>p.map(num).join(', ')
+head.querySelector('h1').textContent=data.plan.name
+add(head,'strong',label[data.status]+' · фаз '+data.phases.length+' · пробелов '+data.gaps.length,data.status)
+for(const g of data.gaps)add(head,'p',g.phase+' / '+g.ids.join(' × ')+' / '+num(g.start)+' → '+num(g.end)+' · '+cause[g.reason]+' '+(g.detail||''),'unverified')
+for(const [i,f] of data.phases.entries()){
+ const s=add(main,'section'),m=data.plan.phases[i],unit=m.kind==='rotation'?'°':' мм'
+ add(s,'h2',(i+1)+' · '+f.id+'　'+num(m.end)+unit+'　'+label[f.status],f.status)
+ add(s,'p',f.group+' — '+f.moving.join(', ')+'　|　Неподвижны — '+(f.fixed.join(', ')||'нет'))
+ const d=add(s,'details');add(d,'summary','Базы в начале и конце фазы')
+ table(d,['Вхождение','Начало XYZ','Конец XYZ','Конечные оси X / Y / Z'],Object.keys(f.start).map(k=>[k,xyz(f.start[k].origin),xyz(f.end[k].origin),f.end[k].axes.map(xyz).join(' / ')]))
+ for(const p of f.pairs){
+  const el=add(s,'details')
+  add(el,'summary',p.ids.join(' × ')+'　'+label[p.status]+'　мин. '+num(p.min_measured_mm)+' мм　макс. '+num(p.max_measured_mm3)+' мм³',p.status)
+  if(!p.samples.length){add(el,'p',p.exclude||p.error);continue}
+  add(el,'p','Требуется '+num(p.min_mm)+' мм, касание '+(p.allow_touch?'допустимо':'запрещено')+' · минимум при '+num(p.minimum.q)+unit+(p.first_bad?' · первое нарушение при '+num(p.first_bad.q)+unit:''))
+  table(el,['Ход','Состояние','мм','мм³','Точка A','Точка B'],p.samples.map(r=>[num(r.q),kind[r.kind],num(r.gap_mm),num(r.volume_mm3),...r.closest_mm.map(xyz)]))
+  table(el,['От','До','Условие','Нижняя граница, мм'],p.intervals.map(r=>[num(r.start),num(r.end),states[r.state],num(r.lower_mm)]))
+ }
+}
+</script></html>

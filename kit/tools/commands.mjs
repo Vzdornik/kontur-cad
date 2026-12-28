@@ -4,6 +4,8 @@ import {fileURLToPath} from 'node:url'
 export const tools = Object.freeze({
   stepdiff: 'Сравнить две редакции STEP',
   inspector: 'Сверить STEP с заданием JSON',
+  tolerance: 'Проверить сочетания отклонений и запас зазора',
+  toolpath: 'Проверить сечения дорожек, мосты и опоры по G-коду',
   motion: 'Проверить движение, столкновения и зазор',
   handoff: 'Сверить плоскую сборку ZIP с независимым планом',
   printcheck: 'Сопоставить STEP и STL перед печатью',

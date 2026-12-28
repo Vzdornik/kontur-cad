@@ -11,8 +11,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "kompas")]
 import stepdiff as sd
 import geometry94 as geo
+import inspector_bases as bases
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 CODES = {"pass": 0, "fail": 1, "unverified": 2}
 SIDES = ("min", "max", "through")
 TOLS = {"dimensions", "volume", "bore_xy", "bore_diameter", "bore_depth", "section"}
@@ -35,7 +36,10 @@ def check_spec(s):
     check(isinstance(s, dict) and string(s.get("name")) and s.get("units") == "mm",
           "Нужны имя карты и единицы mm")
     check(set(s) <= {"name", "units", "solids", "dimensions", "volume", "holes",
-                     "sections", "material", "tolerances"}, "Неизвестный параметр карты")
+                     "sections", "material", "tolerances", "bases", "base_id"}, "Неизвестный параметр карты")
+    check("base_id" not in s or "bases" in s, "Для base_id нужен список bases")
+    if "bases" in s:
+        bases.selection(s)
     check(type(s.get("solids")) is int and s["solids"] == 1, "Карта рассчитана на одно тело")
     check(vector(s.get("dimensions"), 3) and min(s["dimensions"]) > 0, "Нужны три габарита")
     check(number(s.get("volume")) and s["volume"] > 0, "Нужен положительный объём")
@@ -56,7 +60,7 @@ def check_spec(s):
               all(vector(c, 3) and c[2] > 0 for c in item["circles"]), "Некорректное сечение")
 
 
-def measured_holes(solid, box):
+def measured_holes(solid, box, stepped=False):
     # Confirm the complete stock and all cuts. Neither bounding box padding nor
     # a depth tolerance establishes whether the wall actually opens on a face.
     levels = [v.Z for v in solid.Vertices()]
@@ -76,11 +80,14 @@ def measured_holes(solid, box):
         zs = [v.Z for v in face.Vertices()]
         z0, z1 = min(zs), max(zs)
         bottom, top = abs(z0-lo) < 1e-9, abs(z1-hi) < 1e-9
-        sd.require(bottom or top, "Внутренняя полость")
+        sd.require(stepped or bottom or top, "Внутренняя полость")
         side = "through" if bottom and top else ("min" if bottom else "max")
         diameter = 2*cyl.Radius()
         sd.require(abs(face.Area()-math.pi*diameter*(z1-z0)) < .001, "Неполная стенка")
-        holes.append([p.X(), p.Y(), diameter, side, z1-z0])
+        holes.append([p.X(), p.Y(), diameter, z0, z1] if stepped else
+                     [p.X(), p.Y(), diameter, side, z1-z0])
+    if stepped:
+        holes = bases.recover(holes,lo,hi)
     a, b, _, c, d, _ = box
     ref = sd.cq.Solid.makeBox(c-a, d-b, hi-lo, (a, b, lo))
     for x, y, diameter, side, depth in holes:
@@ -112,11 +119,13 @@ class Inspection:
         self.data = dict(version=VERSION, python=sys.version.split()[0], cadquery=sd.cq.__version__,
                          ocp=sd.OCP.__version__, spec=spec, checks=self.rows, sections=[])
 
-    def row(self, location, feature, expected, actual=None, *, key=None, unit="", reason=""):
+    def row(self, location, feature, expected, actual=None, *, key=None, unit="", reason="", upper_bound=False):
         tol = self.spec.get("tolerances", {}).get(key)
         delta = None
         status = "unverified"
-        if not reason and key:
+        if not reason and upper_bound:
+            status = "pass" if actual < expected else "fail"
+        elif not reason and key:
             unit = "мм³" if key == "volume" else "мм"
             a = actual if isinstance(actual, list) else [actual]
             b = expected if isinstance(expected, list) else [expected]
@@ -154,7 +163,14 @@ class Inspection:
         if len(expected) != len(actual):
             self.row(where, label, expected, actual, reason="Разное количество, соответствие не установлено")
             return
-        indices = pair_indices(expected, actual)
+        if holes and "bases" in self.spec:
+            try:
+                indices = bases.match(expected, actual, pair_indices)
+            except ValueError as exc:
+                self.row(where,label,expected,actual,reason=str(exc))
+                return
+        else:
+            indices = pair_indices(expected, actual)
         if indices is None:
             self.row(where, label, expected, actual, reason="Неоднозначное соответствие по XY")
             return
@@ -181,9 +197,9 @@ class Inspection:
                  reason=issue, unit="мм³")
         if not issue:
             try:
-                holes = measured_holes(solid, box)
+                holes = measured_holes(solid, box, stepped="bases" in spec)
             except Exception as exc:
-                reason = f"Не подтверждена прямоугольная пластина с простыми отверстиями по Z ({exc})"
+                reason = f"Не подтверждена пластина с отверстиями вдоль оси Z ({exc})"
                 self.row("Деталь", "Отверстия", spec["holes"], reason=reason)
             else:
                 info["holes"] = holes
@@ -225,8 +241,27 @@ class Inspection:
                 info.update(sd.describe(solid))
             except Exception as exc:
                 issue = f"Геометрия не подтверждена ({exc})"
+        self.data["frame"] = "step"
+        if "bases" in self.spec:
+            base = self.data["base"] = bases.selection(self.spec)
+            self.data["frame"] = "unresolved"
+            if not issue:
+                try:
+                    local = bases.localize(solid,self.spec,base)
+                    local_info = sd.describe(local)
+                    self.data["step_geometry"] = {k:info[k] for k in local_info}
+                    info.update(local_info)
+                    self.data["frame"] = "local"
+                    solid = local
+                except Exception as exc:
+                    issue = str(exc)
+            self.row("База", "Обратная разность формы < предела", sd.TOL, base.get("roundtrip_mm3"),
+                     reason=issue, unit="мм³", upper_bound=True)
         self.geometry(solid, issue)
+        self.data["geometry_status"] = next(k for k in ("fail","unverified","pass")
+                                            if any(r["status"]==k for r in self.rows))
         self.material(declaration, error)
+        self.data["material_status"] = self.rows[-1]["status"]
         counts = Counter(r["status"] for r in self.rows)
         self.data["counts"] = {key: counts[key] for key in CODES}
         self.data["status"] = next(k for k in ("fail", "unverified", "pass") if counts[k])
@@ -273,7 +308,8 @@ def main():
         result = inspect_file(**vars(args))
         code = CODES[result["status"]]
         summary = dict(status=result["status"],report=str(args.out/"report.json"),
-                       counts=result["counts"])
+                       counts=result["counts"],geometry_status=result["geometry_status"],
+                       material_status=result["material_status"])
     except Exception as exc:
         code, summary = 3, dict(status="error",reason=str(exc))
     summary.update(scope="requirements",code=code,version=VERSION,

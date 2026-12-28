@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Контур · Сочетания отклонений</title>
+<style>
+*{box-sizing:border-box}body{max-width:1180px;margin:auto;padding:20px;background:#eff3f6;color:#163347;font:16px/1.5 system-ui}
+header,section{background:white;border-radius:12px;padding:22px;margin:12px 0;overflow:auto}header{border-top:5px solid #185a75}
+small{letter-spacing:.1em}h1,h2,p{margin:5px 0 12px}.violation{color:#ae3025}.unverified{color:#885500}.clear_samples{color:#006950}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px;white-space:nowrap;border-bottom:1px solid #dde7ed}th{background:#edf3f6}
+button{color:#124f70;background:#e4eff5;padding:7px 12px;border:0;border-radius:6px;cursor:pointer}button:hover,button:focus{background:#c9e6f4}
+.selected{background:#f4f8fc}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}label{display:block;margin-bottom:12px}
+</style>
+<header><small>КОНТУР　/　СОЧЕТАНИЯ ОТКЛОНЕНИЙ</small><h1></h1></header>
+<section id="cases"><h2>Проверенные положения</h2><label><input id="filter" type="checkbox"> Только нарушения и неполные данные</label><table></table></section>
+<section id="detail"></section>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const report=JSON.parse(document.querySelector('#data').textContent)
+const h=document.querySelector('header'), table=document.querySelector('table'), panel=document.querySelector('#detail')
+function add(p,tag,txt='',cls=''){const el=document.createElement(tag);el.className=cls;el.textContent=txt;p.append(el);return el}
+const num=x=>typeof x==='number'?Number(x.toPrecision(8)).toString():'—'
+const pair=p=>p.ids.join(' × ')
+const status={violation:'Нарушение',unverified:'Не проверено',clear_samples:'В отсчётах нарушений нет'}
+const kinds={overlap:'Пересечение',free:'Просвет',low:'Малый зазор',touch:'Касание',unknown:'Нет измерения'}
+const labels={min_gap_mm:'Минимум зазора, мм',min_margin_mm:'Минимум запаса, мм',max_overlap_mm3:'Максимум пересечения, мм³',min_observed_margin_mm:'Минимум запаса по замеру, мм'}
+const c=report.coverage
+h.querySelector('h1').textContent=report.plan.name
+add(h,'strong',status[report.status],report.status)
+add(h,'p','Проверено '+c.checked+' из '+c.permitted+' допустимых сочетаний. Исключено по условию — '+c.excluded+'. Осталось — '+c.unchecked+'.')
+if(c.excluded)add(h,'p',report.plan.permitted.reason)
+add(h,'p','Только заданные значения. Минимум между ними может быть меньше. Запас равен зазору за вычетом сближения, погрешности и требования.')
+for(const [k,v] of Object.entries(report.extrema))add(h,'div',labels[k]+'　'+num(v.value)+'　·　№ '+(v.index+1)+'　'+pair(v)+(v.observation?'　'+v.observation:''))
+if(report.gaps.length){const d=add(h,'details');add(d,'summary','Пробелы проверки · '+report.gaps.length,'unverified');add(d,'pre',JSON.stringify(report.gaps,null,2))}
+const filters=document.querySelector('#filter')
+function show(r,p){
+ panel.replaceChildren()
+ add(panel,'h2','№ '+(r.index+1)+'　'+pair(p)+'　·　'+status[p.status],p.status)
+ for(const f of report.plan.factors)add(panel,'div',f.id+' = '+num(r.values[f.id])+' '+f.unit+'　·　'+f.source)
+ const rule=report.plan.pairs.find(x=>x.ids.every(id=>p.ids.includes(id)))
+ add(panel,'p','Требование '+num(p.min_mm)+' мм, касание '+(rule.allow_touch?'допустимо':'запрещено'))
+ add(panel,'div','Сближение '+num(p.closure_mm)+' мм　·　'+(rule.closure?.source||'нет данных'))
+ add(panel,'div','Погрешность '+num(p.uncertainty_mm)+' мм　·　'+(rule.uncertainty?.source||'нет данных'))
+ add(panel,'p','Нижняя оценка '+num(p.lower_mm)+' мм　·　Запас '+num(p.margin_mm)+' мм')
+ for(const o of p.observations)add(panel,'p',o.id+'　'+(o.source||'нет источника')+'　'+num(o.gap_mm)+' ± '+num(o.uncertainty_mm)+' мм　·　Запас '+num(o.margin_mm)+' мм')
+ if(p.missing.length)add(panel,'p','Не хватает данных — '+p.missing.join(', '),'unverified')
+ for(const k of p.ids)add(panel,'div',k+'　XYZ, мм　'+r.poses[k].origin.map(num).join(', '))
+ const d=add(panel,'details');add(d,'summary','Позы, преобразования и измерения');add(d,'pre',JSON.stringify({poses:r.poses,actions:r.actions,pair:p},null,2))
+}
+function render(){
+ table.replaceChildren()
+ const tr=add(table,'tr')
+ for(const label of ['№',...report.plan.factors.map(f=>f.id+' ('+f.unit+')'),'Пара','Геометрия','Зазор, мм','Запас, мм','Объём, мм³','Итог'])add(tr,'th',label)
+ for(const r of report.cases)for(const p of r.pairs){
+  if(filters.checked&&p.status==='clear_samples')continue
+  const row=add(table,'tr'),btn=add(add(row,'td'),'button',r.index+1)
+  btn.onclick=()=>{show(r,p);panel.scrollIntoView({block:'start'})}
+  for(const x of [...report.plan.factors.map(f=>num(r.values[f.id])),pair(p),kinds[p.geometry.kind],num(p.geometry.gap_mm),num(p.margin_mm),num(p.geometry.volume_mm3)])add(row,'td',x)
+  add(row,'td',status[p.status],p.status)
+ }
+}
+filters.onchange=render
+render()
+const e=report.extrema
+const pick=e.max_overlap_mm3||(e.min_observed_margin_mm?.value<0?e.min_observed_margin_mm:null)||e.min_margin_mm||e.min_gap_mm
+const r=report.cases[pick?.index??0]
+show(r,r.pairs.find(p=>pick&&pair(p)===pair(pick))||r.pairs[0])
+</script></html>
