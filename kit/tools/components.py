@@ -11,6 +11,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from engineering import read_json
 import cadquery as cq
 import nodes
 import proof_json
@@ -188,8 +189,7 @@ def run(args):
     if args.card:
         raw = args.card.read_bytes()
         require(args.expect_card is None or hashlib.sha256(raw).hexdigest()==args.expect_card,'Изменена карта узла')
-        card = json.loads(raw.decode('utf-8-sig'),object_pairs_hook=proof_json.unique,
-                          parse_float=proof_json.finite,parse_constant=proof_json.finite)
+        card = read_json(raw)
         require(isinstance(card,dict),'Нужен объект карты')
     else:
         require(args.expect_card is None,'Для проверки хеша нужна карта')

@@ -8,6 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
+from engineering import number, read_json
 import stepdiff as sd
 import motion_phases as phases
 from OCP.BRepExtrema import BRepExtrema_DistShapeShape
@@ -16,10 +17,6 @@ VERSION = "0.2.0"
 EPS = 1e-6  # mm, numerical contact band
 CODES = {"clear_samples":0, "violation":1, "unverified":2}
 require = sd.require
-
-
-def number(x):
-    return type(x) in (float,int) and math.isfinite(x)
 
 
 def vector(x):
@@ -73,10 +70,7 @@ def validate(plan):
 
 
 def read_plan(file):
-    def unique(pairs):
-        require(len(dict(pairs))==len(pairs), "Повтор ключа в карте")
-        return dict(pairs)
-    plan=json.loads(Path(file).read_text(encoding="utf-8-sig"),object_pairs_hook=unique)
+    plan=read_json(Path(file).read_bytes())
     validate(plan)
     return plan
 
@@ -105,21 +99,61 @@ def move(shape,m,q):
     return shape.rotate(tuple(p),tuple(x+t for x,t in zip(p,unit)),q)
 
 
-def measure(a,b,rule,roundoff_mm=0.):
-    """Minimum distance alone cannot distinguish overlap and tangency."""
+def _pair(a,b,rule,roundoff_mm,check_volume=False):
+    """Both arguments must be individual solids."""
     calc=BRepExtrema_DistShapeShape(a.wrapped,b.wrapped)
     require(calc.IsDone() and calc.NbSolution()>0, "Не удалось измерить расстояние")
     gap=calc.Value()
     require(math.isfinite(gap) and gap>=0, "Некорректное расстояние")
     volume=0.
-    if gap<=EPS:
-        _,common=sd.boolean(a,b,sd.BRepAlgoAPI_Common)
+    points=[calc.PointOnShape1(1).Coord(),calc.PointOnShape2(1).Coord()]
+    if gap<=EPS or check_volume:
+        pieces,common=sd.boolean(a,b,sd.BRepAlgoAPI_Common)
         volume=common["volume_mm3"]
+        if volume>0:
+            gap=0.
+            p=pieces[0].Vertices()[0].Center().toTuple()
+            points=[p,p]
     kind=("overlap" if volume>0 else "touch" if gap<=EPS else
           "low" if rule["min_mm"]-gap>roundoff_mm else "free")
     bad=kind in ("low","overlap") or (kind=="touch" and not rule["allow_touch"])
     return dict(gap_mm=gap,volume_mm3=volume,kind=kind,bad=bad,
-                closest_mm=[calc.PointOnShape1(1).Coord(),calc.PointOnShape2(1).Coord()])
+                closest_mm=points)
+
+
+def _lower(a,b):
+    # Box separation is only a lower bound. Overlapping boxes prove nothing.
+    return max(0.,*(max(a[i]-b[i+3],b[i]-a[i+3])-EPS for i in range(3)))
+
+
+def _members(shape):
+    solids=shape.Solids()
+    require(solids,"Участник без твёрдых тел")
+    members=[(s,sd.bounds(s)) for s in solids]
+    for (a,box_a),(b,box_b) in itertools.combinations(members,2):
+        if not _lower(box_a,box_b):
+            _,common=sd.boolean(a,b,sd.BRepAlgoAPI_Common)
+            require(common["volume_mm3"]==0,"Тела одной позиции пересекаются. Объём неоднозначен")
+    return members
+
+
+def measure(a,b,rule,roundoff_mm=0.):
+    """Distance to a compound boundary can be positive inside its material."""
+    if a.ShapeType()==b.ShapeType()=="Solid":
+        return _pair(a,b,rule,roundoff_mm)
+    left,right=_members(a),_members(b)
+    best=None
+    volumes=[]
+    for (x,xb),(y,yb) in itertools.product(left,right):
+        lower=_lower(xb,yb)
+        if best and lower>best["gap_mm"]:
+            continue
+        row=_pair(x,y,rule,roundoff_mm,check_volume=lower==0)
+        if row["volume_mm3"]>0:
+            volumes.append(row["volume_mm3"])
+        if best is None or (row["gap_mm"],-row["volume_mm3"])<(best["gap_mm"],-best["volume_mm3"]):
+            best=row
+    return dict(best,volume_mm3=math.fsum(volumes))
 
 
 def limits(a,b,m):

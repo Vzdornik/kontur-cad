@@ -2,6 +2,8 @@
 import io
 import xml.etree.ElementTree as ET
 import zipfile
+import print_job
+from engineering import rigid_rows
 
 import numpy as np
 from OCP.STEPCAFControl import STEPCAFControl_Reader
@@ -14,7 +16,7 @@ from OCP.BRepBndLib import BRepBndLib
 from OCP.Bnd import Bnd_Box
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 import printcheck as pc
-from stepdiff import cq, require, IFSelect_RetDone, Strings
+from stepdiff import cq, require, IFSelect_RetDone, Strings, validate_document
 
 CORE = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
 I = np.eye(4)
@@ -22,11 +24,13 @@ UNITS = dict(millimeter=1, micron=.001, centimeter=10, meter=1000, inch=25.4, fo
 
 
 def rigid(value):
-    m = np.asarray(value)
-    require(m.shape == (4,4) and m.dtype.kind in "iuf" and np.isfinite(m).all()
-            and np.array_equal(m[3],I[3]) and np.allclose(m[:3,:3].T@m[:3,:3],I[:3,:3],atol=1e-7,rtol=0)
-            and np.linalg.det(m[:3,:3])>0, "Ожидается жёсткое преобразование 4×4 без отражения")
-    return m.astype(float)
+    if isinstance(value, np.ndarray):
+        require(value.dtype.kind in "iuf", "[MATRIX_NUMBER] Нужны числа")
+        value = value.tolist()
+    elif isinstance(value, (tuple, list)):
+        value = [list(row) if isinstance(row, tuple) else row for row in value]
+    rigid_rows(value, source='product')
+    return np.asarray(value, dtype=float)
 
 
 def apply(m, points):
@@ -39,6 +43,7 @@ def matrix(loc):
 
 
 def step(raw):
+    validate_document(raw)
     reader = STEPCAFControl_Reader()
     reader.SetNameMode(True)
     require(reader.ReadStream("product.step",io.BytesIO(raw))==IFSelect_RetDone,"Ошибка чтения STEP")
@@ -53,7 +58,9 @@ def step(raw):
         for i in range(1,model.NbEntities()+1)), "Повреждённая структура STEP")
     base.SetSystemLengthUnit(1.0)
     doc = TDocStd_Document(TCollection_ExtendedString("XmlXCAF"))
-    require(reader.Transfer(doc),"Не удалось перенести STEP")
+    expected=base.NbRootsForTransfer()
+    require(expected>0 and reader.Transfer(doc) and reader.Reader().NbShapes()==expected,
+            "Не все корни STEP перенесены")
     tool = XCAFDoc_DocumentTool.ShapeTool_s(doc.Main())
     roots = TDF_LabelSequence()
     tool.GetFreeShapes(roots)
@@ -128,7 +135,7 @@ def model3mf(raw, plate):
         require(len(links)==1 and links[0].get("TargetMode","Internal")=="Internal","Нужна одна внутренняя модель 3MF")
         target = links[0].get("Target").lstrip("/")
         require(".." not in target.split("/") and target.lower().endswith(".model"),"Неверный путь 3MF")
-        root = xml(archive,target)
+        root = print_job.resolve_model(archive,target,xml(archive,target))
     require(root.tag==CORE+"model" and not root.get("requiredextensions"),"Нужен Core 3MF")
     unit = root.get("unit","millimeter")
     scale = UNITS[unit]

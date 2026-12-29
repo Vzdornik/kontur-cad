@@ -11,6 +11,7 @@ import OCP
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
+from engineering import read_json
 import stepdiff as sd
 import joint_check as verify
 import proof_json
@@ -26,10 +27,7 @@ require=sd.require
 
 
 def read_card(file):
-    def unique(pairs):
-        require(len(dict(pairs))==len(pairs),"Повтор поля карты")
-        return dict(pairs)
-    p=json.loads(Path(file).read_text(encoding="utf-8-sig"),object_pairs_hook=unique)
+    p=read_json(Path(file).read_bytes())
     validate(p)
     return p
 

@@ -1,5 +1,6 @@
 """Independent mesh and STEP metrics in the declared local printing frame."""
 import math
+from engineering import MESH_DEGENERATE, MESH_OPEN, MESH_ORIENTATION
 import numpy as np
 from OCP.gp import gp_Trsf
 from product_io import pc, cq, exact_box, triangulate, require
@@ -20,13 +21,13 @@ def shells(xyz):
     points,ids = np.unique(xyz.reshape(-1,3),axis=0,return_inverse=True)
     ids = ids.reshape(-1,3)
     a,b,c = xyz.transpose(1,0,2)
-    require(np.all(np.linalg.norm(np.cross(b-a,c-a),axis=1)>1e-12),"Вырожденная грань")
+    require(np.all(np.linalg.norm(np.cross(b-a,c-a),axis=1)>1e-12),MESH_DEGENERATE)
     u,v = ids.ravel(),np.roll(ids,-1,axis=1).ravel()
     e = np.minimum(u,v)*len(points)+np.maximum(u,v)
     order = np.argsort(e)
     require(len(e)%2==0 and np.array_equal(e[order[::2]],e[order[1::2]]) and
-            np.all(np.diff(e[order[::2]])>0) and np.array_equal(u[order[::2]],v[order[1::2]]),
-            "Незамкнутая сетка или ошибка ориентации рёбер")
+            np.all(np.diff(e[order[::2]])>0), MESH_OPEN)
+    require(np.array_equal(u[order[::2]],v[order[1::2]]), MESH_ORIENTATION)
     labels = np.arange(len(points))
     while True:
         p,q = labels[u],labels[v]
@@ -38,7 +39,7 @@ def shells(xyz):
     count = len(roots)
     require(count<=1000,"Слишком много оболочек")
     pieces = [xyz[labels[ids[:,0]]==i] for i in range(count)]
-    require(all(volume(piece)>0 for piece in pieces),"Ожидаются наружные оболочки положительного объёма")
+    require(all(volume(piece)>0 for piece in pieces),MESH_ORIENTATION)
     return pieces
 
 

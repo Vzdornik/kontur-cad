@@ -22,7 +22,7 @@ test('motion 2.0 | analytic cases, CLI, pinned consumer and negative decisions',
   run(0,python,'-I','-B','-X','utf8',join(kit,'examples','mechanisms.py'),'input')
   run(0,process.execPath,join(kit,'new-project.mjs'),'consumer')
   const {version, runTool} = await import(pathToFileURL(join(cwd,'consumer','kontur.mjs')))
-  assert.equal(version,'1.9.2')
+  assert.equal(version,'1.13.0')
   const bad = read('input/stop.json')
   bad.pairs.pop()
   writeFileSync(join(cwd,'input','invalid.json'),JSON.stringify(bad))

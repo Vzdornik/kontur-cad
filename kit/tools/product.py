@@ -9,11 +9,11 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from engineering import read_json
 import numpy as np
 from product_io import I, rigid, apply, pc, require, step, model3mf
 from product_mesh import shells, compare, compare_step, box
 from product_windows import project
-from toolpath import unique
 
 VERSION = "1.0.0"
 DEFAULTS = dict(bounds_mm=.01,volume_relative=.0001,surface_mm=.02)
@@ -41,9 +41,12 @@ def text(value):
 
 
 def options(raw):
-    spec = json.loads(raw.decode("utf-8-sig"),object_pairs_hook=unique)
+    spec = read_json(raw)
     require(type(spec) is dict and not set(spec)-{"source","stl_unit","limits","bindings","windows",
-             "expected","purchase","required","files"},"Ошибка полей карты комплекта")
+             "expected","purchase","required","files","job_plates"},"Ошибка полей карты комплекта")
+    jobs=spec.get("job_plates",{})
+    require(isinstance(jobs,dict) and all(text(k) and type(n) is int and n>0 for k,n in jobs.items()),
+            "Для каждого архива укажите положительный номер нарезанного стола")
     require(text(spec.get("source")),"Укажите источник карты")
     require(spec.get("stl_unit") in (None,"mm","inch"),"Единицы STL должны быть mm или inch")
     limits = spec.get("limits",DEFAULTS.copy())
@@ -84,6 +87,7 @@ def analyse(folder,raw):
     stls = [k for k in paths if k.lower().endswith(".stl")]
     plates = [k for k in paths if k.lower().endswith(".3mf")]
     require(plates and stls,"Нужны STL и 3MF")
+    require(set(spec.get("job_plates",{}))<=set(plates),"Неизвестный файл в job_plates")
     problems = []
     def issue(kind,key,reason):
         problems.append(dict(kind=kind,id=key,reason=reason))
@@ -219,7 +223,25 @@ def analyse(folder,raw):
                   components=[m for m,_ in assembly.values()],occurrences=rows,windows=probes,
                   purchase=spec.get("purchase",[]),required=spec.get("required",[]),issues=problems,
                   counts=totals,physical_verified=False,native_verified=False,material_complete=all(r["material"] for r in rows))
+    report["job_plates"]=spec.get("job_plates",{})
+    basis=dict(files=inventory,options={k:v for k,v in spec.items() if k!="files"})
+    report["basis_sha256"]=sha(json.dumps(basis,sort_keys=True,allow_nan=False,separators=(",",":")).encode())
     return report,svg,cards
+
+
+def probe_cards(result,cards):
+    """Regenerate the product side of a joint plan from measured data."""
+    for plate,checks in cards.items():
+        ids={c["id"] for c in checks}
+        windows=[w for w in result["windows"] if w["id"] in ids]
+        # Include the target and the actual transform even for symmetric geometry.
+        basis=[{k:w[k] for k in ("id","target","feature","layer","z_mm","section_mm","frame_to_bed","bed_xy")}
+               for w in windows]
+        digest=sha(json.dumps(basis,sort_keys=True,allow_nan=False,separators=(",",":")).encode())
+        link=dict(schema="kontur.probes/1",file=plate,geometry_sha256=result["files"][plate],
+                  step_sha256=result["files"][result["step_file"]],basis_sha256=result["basis_sha256"],
+                  probes_sha256=digest,job_plate=result["job_plates"].get(plate))
+        yield dict(name=plate,part_to_bed=I.tolist(),checks=checks,product_link=link)
 
 
 def save(result,folder,views,cards):
@@ -227,8 +249,8 @@ def save(result,folder,views,cards):
         (folder/name).write_text(json.dumps(data,ensure_ascii=False,allow_nan=False,indent=2)+"\n",encoding="utf-8")
     folder.mkdir(parents=True,exist_ok=False)
     write("report.json",result)
-    for i,(plate,checks) in enumerate(cards.items(),1):
-        write(f"probes-{i}.json",dict(name=plate,part_to_bed=I.tolist(),checks=checks))
+    for i,card in enumerate(probe_cards(result,cards),1):
+        write(f"probes-{i}.json",card)
     esc = lambda s: html.escape(str(s))
     page = ['<!doctype html><meta charset="utf-8"><title>Контур · Комплект изделия</title>',
             '<style>body{font:16px/1.5 system-ui;color:#162d41;margin:4%}table{border-collapse:collapse;width:100%}'

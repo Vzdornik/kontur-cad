@@ -47,3 +47,9 @@ Invoke-Item review/index.html
 
 
 [Строгий запуск и контроль состава групп](acceptance.md)
+
+
+[Предложить требования по STEP](capture.md)
+
+
+[Единая приёмка изделия](accept.md)

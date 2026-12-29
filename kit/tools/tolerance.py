@@ -8,6 +8,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from engineering import read_json
 import motion as m
 import motion_phases as poses
 from stepdiff import require
@@ -21,10 +22,7 @@ def named(s):
 
 
 def read_plan(path):
-    def unique(items):
-        require(len(dict(items)) == len(items), "Повтор ключа в задании")
-        return dict(items)
-    return json.loads(Path(path).read_text("utf-8-sig"), object_pairs_hook=unique)
+    return read_json(Path(path).read_bytes())
 
 
 def validate_parts(parts):

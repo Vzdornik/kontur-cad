@@ -8,14 +8,18 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engineering import number, read_json
 import motion
 import proof_json
 import viewer
+import features
+from numeric_limits import inside
 from stepdiff import Unverified, require
 
-VERSION = '1.9.2'
+VERSION = '1.13.0'
 BASE = {'id','label','level','kind'}
 FIELDS = {
+    **features.FIELDS,
     'group_travel': (viewer.groups.FIELDS-{'motion'})|{'law'},
     'form': {'part'}, 'no_overlap': {'pair'},
     'size': {'part','axis','limit'}, 'position': {'part','axis','limit'},
@@ -26,12 +30,11 @@ FIELDS = {
 UNITS = dict(group_travel='мм',form='мм³', no_overlap='мм',size='мм',position='мм',volume='мм³',count='шт.',inventory='комп.',gap='мм',travel='мм')
 
 
+UNITS.update({k:'мм' for k in features.FIELDS})
+
+
 def valid_string(value):
     return isinstance(value,str) and 0 < len(value.strip()) <= 500
-
-
-def number(value):
-    return type(value) in (float,int) and math.isfinite(value)
 
 
 def validate(card):
@@ -60,6 +63,8 @@ def validate(card):
         require(set(r)==allowed, 'Некорректные поля '+r['id'])
         if 'part' in r:
             require(valid_string(r['part']),'Нужно имя STEP')
+        if kind in features.FIELDS:
+            features.validate(r)
         if 'axis' in r:
             require(r['axis'] in ('X','Y','Z'),'Ось X, Y или Z')
         if 'limit' in r:
@@ -121,6 +126,8 @@ def check(r,model,ref):
     try:
         if kind not in FIELDS:
             raise Unverified('Нет обработчика для '+kind)
+        if kind in features.FIELDS:
+            return features.check(r,model,ref,result)
         if kind=='manual':
             raise Unverified(r['reason'])
         if kind=='inventory':
@@ -147,11 +154,11 @@ def check(r,model,ref):
             if 'lock' in lim:
                 x=ref.value(r,ref.unique(r['part']))
                 require(number(x),'Нет измерения эталона')
-                return finish(abs(actual-x)<=lim['lock'],actual,expected=x,tol=lim['lock'],delta=actual-x)
+                return finish(inside(actual,center=x,tolerance=lim['lock']),actual,expected=x,tol=lim['lock'],delta=actual-x)
             if 'value' in lim:
-                return finish(abs(actual-lim['value'])<=lim['tol'],actual,expected=lim['value'],
+                return finish(inside(actual,center=lim['value'],tolerance=lim['tol']),actual,expected=lim['value'],
                               tol=lim['tol'],delta=actual-lim['value'])
-            return finish(lim.get('min',-math.inf)<=actual<=lim.get('max',math.inf),actual)
+            return finish(inside(actual,low=lim.get('min'),high=lim.get('max')),actual)
         if kind=='group_travel':
             spec=viewer.groups.specification(r,model.unique)
             ids=spec['moving']+spec['fixed']
@@ -216,8 +223,7 @@ def execute(args,library=None):
     raw=args.card.read_bytes()
     pin=viewer.digest(raw)
     require(args.expect_card is None or pin==args.expect_card,'Изменена карта требований')
-    card=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=proof_json.unique,
-                    parse_float=proof_json.finite,parse_constant=proof_json.finite)
+    card=read_json(raw)
     require(isinstance(card,dict),'Нужен объект карты')
     validate(card)
     cache={}
@@ -244,7 +250,7 @@ def execute(args,library=None):
         old=link['before']=dict(link['before'])
         if 'move' in old:
             old['previous_move']=old.pop('move')
-        if link['rule']['kind'] in ('size','position','volume','gap','travel','form','no_overlap','group_travel') and old['ids'] and link['now']['ids']:
+        if link['rule']['kind'] in ('size','position','volume','gap','travel','form','no_overlap','group_travel',*features.FIELDS) and old['ids'] and len(old['ids'])==len(link['now']['ids']):
             for key,prior in zip(link['now']['ids'],old['ids'],strict=True):
                 require(current.names[key]==previous.names[prior],'Ошибка сопоставления редакций')
                 if key not in outlines:

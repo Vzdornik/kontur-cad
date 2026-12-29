@@ -18,7 +18,7 @@ test('requirements | repeat from a pinned client and fail closed on stale inputs
   execFileSync(py,['-I','-B','-X','utf8',script,'demo'],opts)
   execFileSync(process.execPath,[file('../kit/new-project.mjs'),'client'],opts)
   const {version,runTool}=await import(pathToFileURL(join(dir,'client/kontur.mjs')))
-  assert.equal(version,'1.9.2')
+  assert.equal(version,'1.13.0')
   const src='demo/base.step',bad='demo/changed.step',card='demo/rules.json'
   const pin=createHash('sha256').update(readFileSync(join(dir,card))).digest('hex')
   const go=(name,step,prev,base=src,hash=pin)=>runTool('requirements',[step,'--card',card,

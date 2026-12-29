@@ -3,6 +3,7 @@ from collections import Counter
 import csv
 from html import escape
 import io
+from engineering import read_json
 import json
 import math
 from pathlib import Path
@@ -169,7 +170,7 @@ a{{color:#125d7b}}small{{overflow-wrap:anywhere}}</style>
 def generate(spec,out,plan,plan_hash,audit,assembly,parts,shapes,parts_csv,version):
     require(audit["status"]==ho.PASS and audit["archive"]==plan["archive"],"Нет проверенной сборки")
     raw = spec.read_bytes()
-    card = json.loads(raw.decode("utf-8-sig"),object_pairs_hook=ho.unique)
+    card = read_json(raw)
     items = validate(card,plan,plan_hash)
     matches = audit["geometry"][card["pose"]]
     require(len(matches)==len(items) and all(x["status"]==ho.PASS for x in matches),

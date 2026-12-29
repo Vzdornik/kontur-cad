@@ -15,6 +15,10 @@ def check(folder, index, length):
     units = re.findall(rb"LENGTH_UNIT\(\).*?SI_UNIT\(([^)]*)\)", data)
     if units != [b".MILLI.,.METRE."]:
         raise ValueError(f"{base.name}: ambiguous length units {units}")
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from stepdiff import validate_document
+    validate_document(step.read_bytes())
     model = cq.importers.importStep(str(step))
     solids = model.solids().vals()
     if len(solids) != 1 or not solids[0].isValid():

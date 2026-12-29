@@ -2,24 +2,15 @@
 import math
 from OCP.gp import gp_Trsf
 import stepdiff as sd
+from engineering import rigid_rows
 
 require = sd.require
 EPS = 1e-8
 
 
 def transform(matrix):
-    require(isinstance(matrix,list) and len(matrix)==4 and
-            all(isinstance(row,list) and len(row)==4 and
-                all(type(x) in (float,int) and math.isfinite(x) for x in row) for row in matrix)
-            and matrix[3]==[0,0,0,1], "Нужна однородная матрица 4×4")
-    # SetValues can orthogonalize a bad matrix. Reject distortions before calling it.
-    r = [row[:3] for row in matrix[:3]]
-    a,b,c = r
-    cross = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
-    require(math.dist(cross,c)<1e-10 and
-            all(abs(sum(x*y for x,y in zip(u,v))-(i==j))<1e-10
-                for i,u in enumerate(r) for j,v in enumerate(r)),
-            "База должна задавать поворот и перенос без отражения, масштаба или сдвига осей")
+    # Reject distortion before SetValues can orthogonalize the input.
+    rigid_rows(matrix, source='datum')
     result = gp_Trsf()
     result.SetValues(*(x for row in matrix[:3] for x in row))
     return result

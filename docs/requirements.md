@@ -73,3 +73,12 @@ const result = runTool('requirements', ['next.step','--reference','base.step',
 
 
 [Строгий запуск и контроль состава групп](acceptance.md)
+
+
+[Предложить требования по STEP](capture.md)
+
+
+[Единая приёмка изделия](accept.md)
+
+
+[Правила достоверности и обновление карт для 1.12.1](stability.md)

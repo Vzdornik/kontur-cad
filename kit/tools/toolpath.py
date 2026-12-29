@@ -9,9 +9,11 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from engineering import rigid_rows, number, read_json, unique
 from path_reader import Reader, ORCA
+import print_job
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 SCOPE = "selected_print_paths"
 EPS = 1e-8
 
@@ -19,15 +21,6 @@ EPS = 1e-8
 def require(condition, reason):
     if not condition:
         raise ValueError(reason)
-
-
-def number(x):
-    return type(x) in (float, int) and math.isfinite(x)
-
-
-def unique(items):
-    require(len(items) == len(dict(items)), "Повтор поля JSON")
-    return dict(items)
 
 
 def dot(a, b):
@@ -54,15 +47,8 @@ def perpendicular(v):
 
 class Frame:
     def __init__(self, matrix):
-        require(isinstance(matrix,list) and len(matrix)==4 and matrix[-1]==[0,0,0,1] and
-                all(isinstance(row,list) and len(row)==4 and all(map(number,row)) for row in matrix),
-                "Ожидается матрица 4×4")
-        self.rot = [row[:3] for row in matrix[:3]]
+        self.rot = rigid_rows(matrix, source='toolpath')
         self.offset = [row[3] for row in matrix[:3]]
-        a,b,c = self.rot
-        cross = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
-        require(abs(dot(cross,c)-1)<EPS and all(abs(dot(x,y)-(i==j))<EPS
-                for i,x in enumerate(self.rot) for j,y in enumerate(self.rot)), "Нужен собственный поворот без масштаба")
 
     def bed(self, p):
         require(isinstance(p,list) and len(p)==3 and all(map(number,p)), "Точка XYZ в мм")
@@ -171,6 +157,21 @@ def probe(check, frame):
 
 
 def inspect(check, xy, layer, z, strokes, issues):
+    # Bound arc approximation from both sides. A threshold inside the band is inconclusive.
+    if not any(s.get("arc_error_mm") for s in strokes):
+        return evaluate(check,xy,layer,z,strokes,issues,0)
+    small=evaluate(check,xy,layer,z,strokes,issues,-1)
+    large=evaluate(check,xy,layer,z,strokes,issues,1)
+    small["arc_band_mm"]=max(s.get("arc_error_mm",0) for s in strokes)
+    if small["status"]!=large["status"]:
+        small["status"]="unverified"
+        small["missing"].append("Граница проверки в пределах погрешности дуги")
+        small.pop("finding",None)
+        small["complete"]=False
+    return small
+
+
+def evaluate(check, xy, layer, z, strokes, issues, side):
     kind, family = check["kind"],check["family"]
     row = dict(id=check["id"], kind=kind, family=family, layer=layer, z_mm=z, bed_xy=xy,
                hits=[], narrow=[], missing=[], status="unverified")
@@ -189,6 +190,13 @@ def inspect(check, xy, layer, z, strokes, issues):
         if s["width_mm"] is None or s["height_mm"] is None:
             row["missing"].append(f"Строка {s['line']} — нет ширины или высоты")
             continue
+        nominal=s["width_mm"]
+        if side and "arc_error_mm" in s:
+            width=nominal+side*2*s["arc_error_mm"]
+            if width<=0:
+                row["missing"].append("Ширина меньше погрешности дуги")
+                continue
+            s=dict(s,width_mm=width)
         if kind=="empty":
             if window(xy,s):
                 row["hits"].append(s["line"])
@@ -197,7 +205,7 @@ def inspect(check, xy, layer, z, strokes, issues):
         else:
             span = section(*xy,s)
             if span is not None:
-                if s["width_mm"]+EPS < check.get("min_width_mm",0):
+                if nominal+EPS < check.get("min_width_mm",0):
                     row["narrow"].append(s["line"])
                 else:
                     intervals.append(span)
@@ -215,7 +223,7 @@ def inspect(check, xy, layer, z, strokes, issues):
 
 
 def analyse(plan, folder):
-    require(set(plan)-{"sha256","z_profile"}=={"name","gcode","part_to_bed","checks"} and
+    require(set(plan)-{"sha256","z_profile","plate","product_link"}=={"name","gcode","part_to_bed","checks"} and
             all(isinstance(plan[k],str) and plan[k].strip() for k in ("name","gcode"))
             and isinstance(plan["checks"],list) and plan["checks"], "Нужна полная карта траекторий")
     frame = Frame(plan["part_to_bed"])
@@ -225,7 +233,11 @@ def analyse(plan, folder):
     require("sha256" not in plan or digest==plan["sha256"], "Другая редакция G-кода")
     require("z_profile" not in plan or (plan["z_profile"]==ORCA and "sha256" in plan),
             "Для фрагмента нужен известный профиль Z и SHA-256")
-    parsed = Reader(plan.get("z_profile")).parse(raw.decode("utf-8-sig").splitlines())
+    require("plate" not in plan or type(plan["plate"]) is int and plan["plate"]>0,"Нужен положительный номер стола")
+    body,selected=print_job.select(raw,plan.get("plate"))
+    require(selected is None or "sha256" in plan,"Для 3MF закрепите SHA-256 всего файла")
+    parsed = Reader(plan.get("z_profile")).parse(body.decode("utf-8-sig").splitlines())
+    parsed["selected"]=selected
     layers = {l["layer"]:l for l in parsed["layers"]}
     by_layer = {n:[] for n in layers}
     error = 0
@@ -246,11 +258,20 @@ def analyse(plan, folder):
             known = n in layers and (layers[n]["z_mm"]==z if "rounding" in layers[n]
                                      else abs(layers[n]["z_mm"]-z)<=1e-6)
             issues = [] if known else ["Нет слоя с указанными номером и высотой Z"]
+            # A missing required wall on a closed intermediate layer is a finding.
+            # Absence of strokes never proves an empty window on that layer.
             if parsed["issues"]:
-                issues.append("Разбор программы неполный")
+                missing_cover=(known and c["kind"]=="cover" and not by_layer[n]
+                    and any(l["count"] for l in parsed["layers"][n:])
+                    and all(i.get("kind")=="no_deposition" for i in parsed["issues"]))
+                if not missing_cover:
+                    issues.append("Разбор программы неполный")
             if known and not layers[n]["height_mm"]:
                 issues.append("Нет высоты слоя")
             row = inspect(c,xy,n,z,by_layer[n] if known else [],issues)
+            if parsed["source"]["offset_unresolved"]:
+                row["status"]="unverified"
+                row.pop("finding",None)
             row["complete"] = not row["missing"]
             checks.append(row)
     status = next(s for s in ("violation","unverified","clear_samples") if any(c["status"]==s for c in checks))
@@ -289,7 +310,7 @@ def main():
     parser.add_argument("--out",type=Path,required=True)
     args = parser.parse_args()
     try:
-        plan = json.loads(args.plan.read_text("utf-8-sig"),object_pairs_hook=unique)
+        plan = read_json(args.plan.read_bytes())
         report = analyse(plan,args.plan.parent)
         save(report,args.out)
         code = ("clear_samples","violation","unverified").index(report["status"])

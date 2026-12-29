@@ -18,6 +18,7 @@ from OCP.BRepExtrema import BRepExtrema_DistShapeShape
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
+from engineering import mesh_issue, number, read_json
 import stepdiff as sd
 
 VERSION = "0.2.0"
@@ -32,15 +33,8 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def number(x):
-    return type(x) in (float,int) and math.isfinite(x)
-
-
 def read_card(file):
-    def unique(items):
-        require(len(dict(items))==len(items),"Повтор поля JSON")
-        return dict(items)
-    return json.loads(Path(file).read_text(encoding="utf-8-sig"),object_pairs_hook=unique)
+    return read_json(Path(file).read_bytes())
 
 
 def validate(profile):
@@ -283,7 +277,7 @@ def check(step,stl,profile,unit=None,probes=(),up="+Z",cap=2500):
         result["mesh"]=mesh
         if index is None:
             row("Сетка",None if "limit" in mesh else False,
-                mesh.get("limit","Нарушена целостность, ориентация или число оболочек"))
+                mesh_issue(mesh))
             result["geometry"]=UNKNOWN if "limit" in mesh else FAIL
             return result
         row("Сетка",True,f"Одна оболочка, треугольников {len(xyz)}")

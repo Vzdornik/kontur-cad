@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Контур · Приёмка изделия</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#182f36;font:16px/1.48 "Segoe UI",sans-serif}header,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;background:#162c33;color:white;padding:16px 5%;font-size:14px}header b{letter-spacing:2px;color:#d0f58a}main{max-width:1120px;padding:24px;margin:auto}h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1{font-size:34px;letter-spacing:-.03em}h2{font-size:21px;margin:2px 0 9px;color:var(--tone)}p,small,footer,details{font-size:14px;color:#50666c}nav{margin:22px 0 12px}button{border:1px solid #cad7d7;padding:8px 13px;border-radius:20px;font:inherit;font-size:14px;background:white;color:#243f49;cursor:pointer}button[aria-pressed=true]{color:white;background:#193740}article{display:grid;grid-template-columns:172px 1fr 130px;align-items:center;gap:18px;border-left:4px solid var(--tone);border-radius:8px;background:white;padding:14px 18px;margin:7px 0;box-shadow:0 1px 3px #152b3210}article[hidden]{display:none}article strong{color:var(--tone);font-size:14px}.fail{--tone:#bc4022}.pass{--tone:#007261}.unverified{--tone:#986013}.error{--tone:#9e225e}h3{font-size:17px;font-weight:600}small{font-size:12px}a{color:#006d65;font-size:14px;font-weight:600;text-align:right;text-decoration:none}a:hover{text-decoration:underline}details,footer{margin-top:20px}summary{cursor:pointer}code{overflow-wrap:anywhere}@media(max-width:720px){main{padding:14px}article{grid-template-columns:1fr;gap:6px}a{text-align:left}h1{font-size:26px}}@media print{nav{display:none}article[hidden]{display:grid}article{break-inside:avoid}}
+</style><script>
+document.addEventListener('click',e=>{
+ const k=e.target.dataset.key;if(!k)return;
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===e.target));
+ let n=0;for(const a of document.querySelectorAll('article')){a.hidden=k!=='all'&&a.dataset.filter!==k;if(!a.hidden)n++}
+ document.getElementById('empty').hidden=!!n
+})
+</script></head><body>

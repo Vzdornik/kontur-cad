@@ -1,6 +1,6 @@
-# Kontur for KOMPAS-3D · 1.9.2
+# Kontur for KOMPAS-3D · 1.13.0
 
-[Download 1.9.2](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.9.2) for Windows x64 · [Русский](../README.md) · [MIT](../LICENSE)
+**[Windows x64 prerelease](https://github.com/Vzdornik/kontur-cad/releases/download/v1.13.0/kontur-cad-1.13.0.zip)** · [SHA-256](https://github.com/Vzdornik/kontur-cad/releases/download/v1.13.0/SHA256SUMS.txt) · [Source and builder](https://github.com/Vzdornik/kontur-cad/releases/download/v1.13.0/kontur-source-1.13.0.zip) · [Русский](../README.md) · [MIT](../LICENSE)
 
 Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/SergeySklyarov/Kompas3D-MCP) with independent STEP and STL checks using CadQuery and Open CASCADE. If you already have the files, the geometry workflow runs locally without KOMPAS or an MCP server.
 
@@ -11,6 +11,13 @@ Kontur combines repeatable CAD operations over [KompasMCP](https://github.com/Se
 [Requirements](requirements.md) checks two STEP revisions against a pinned reference and shows regressions in the interactive viewer.
 
 [Components](components.md) builds eight parametric nodes with an offline viewer and reusable STEP checks.
+
+## Upgrading from 1.9.2
+
+[Select requirements in 3D](capture.md), [check a revision against a plan](accept.md) and [inspect sliced files](slicer.md). For reproducible builds, download the source and builder asset and follow pack/README.md. The repository itself contains the ready-to-install kit.
+
+> [!IMPORTANT]
+> Recheck multi-solid clearances. A component fully embedded in material could appear to have positive clearance. Repeat critical checks for empty print windows, tolerance boundaries, STEP integrity and placement matrices. [Migration guide](architecture.md) · [Fixes](stability.md) · [Release notes](https://github.com/Vzdornik/kontur-cad/releases/tag/v1.13.0)
 
 ## Quick start
 
@@ -27,7 +34,7 @@ Both synthetic plates have the same size and volume. The second hole moves from 
 
 [Strict checks](acceptance.md) verify inputs and outcomes. Use stepdiff --json-only for numerical results and require_all to check the scope of a group motion.
 
-Run **node kit/kontur.mjs list** to see all fourteen tools. The local reports and most help text are in Russian. [Examples and input formats](checks.md). Exit codes are 0 for pass within scope, 1 for finding, 2 for incomplete evidence and 3 for error. Motion and surface checks are sampled. Physical performance, print fit and continuous clearance require additional validation.
+Run **node kit/kontur.mjs list** to see all seventeen tools. Use [slicer](slicer.md) to review layers or inspect a 3MF archive without running printer macros. The local reports and most help text are in Russian. [Examples and input formats](checks.md). Exit codes are 0 for pass within scope, 1 for finding, 2 for incomplete evidence and 3 for error. Motion and surface checks are sampled. Physical performance, print fit and continuous clearance require additional validation.
 
 ## CAD integration
 
@@ -40,4 +47,4 @@ node kit/new-project.mjs ../kontur-demo
 node ../kontur-demo/check.mjs
 ~~~
 
-This smoke test does not launch CAD. The generated project pins the kit by SHA-256 and exports runTool from kontur.mjs. [CAD guide](../kit/README.md). This is a release candidate. Independent testing on a second PC is pending. The MIT license covers Kontur code. Third-party software retains its own terms.
+This smoke test does not launch CAD. The generated project pins the kit by SHA-256 and exports runTool from kontur.mjs. [CAD guide](../kit/README.md). This is a prerelease. Independent testing on a second PC is pending. The MIT license covers Kontur code. Third-party software retains its own terms.

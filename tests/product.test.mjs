@@ -20,7 +20,7 @@ test('product | neutral kit, nested placements, windows and explicit bindings',{
   run(0,py,...tests,'input')
   run(0,process.execPath,file('../kit/new-project.mjs'),'consumer')
   const {version,runTool}=await import(pathToFileURL(join(cwd,'consumer/kontur.mjs')))
-  assert.equal(version,'1.9.2')
+  assert.equal(version,'1.13.0')
   const args=['input','--map','input/plan.json','--out','ok']
   const result=runTool('product',args,{cwd})
   assert.equal(result.code,0,JSON.stringify(result))

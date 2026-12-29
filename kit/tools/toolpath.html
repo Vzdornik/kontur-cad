@@ -27,6 +27,11 @@ const num=x=>Number(x.toFixed(6)).toString()
 el('h1').textContent=data.plan.name
 el('#status').textContent=labels[data.status]+' · слоёв '+data.layers.length+' · дорожек '+data.counts.deposited
 el('#status').className=data.status
+if(data.source){
+ const s=data.source;
+ add(el('header'),'p',[s.slicer,s.version,s.firmware,data.selected?'Стол '+data.selected.plate:'','Дуг '+s.arcs].filter(Boolean).join(' · '));
+ if(s.boundaries.length)add(el('header'),'p','Проверена область нанесения. Стартовые и завершающие процедуры не исполнялись.')
+}
 add(el('header'),'p',(data.parse_complete?'Разбор завершён':'Разбор неполный')+' · проверено '+data.checks_complete+' из '+data.checks_total+' · нарушений '+data.violations+' · слоёв с округлением Z '+data.rounded_layers,data.parse_complete?'':'unverified')
 for(const e of data.issues)add(el('header'),'p','Строка '+e.line+' · '+e.reason,'unverified')
 const canvas=el('canvas'),ctx=canvas.getContext('2d')

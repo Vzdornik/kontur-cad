@@ -27,7 +27,7 @@ class Tests(unittest.TestCase):
                     self.assertEqual(c.sha(out/'assembly.step'),result['sha256'])
                     data=json.loads((out/'report.json').read_bytes())
                     self.assertEqual(len(data['parts']),count)
-                    self.assertIn('1.9.2',(out/'index.html').read_text('utf8').split('<body>')[1][:900])
+                    self.assertIn('1.13.0',(out/'index.html').read_text('utf8').split('<body>')[1][:900])
                     self.assertEqual(data['audit']['wish']['unverified'],1)
                     self.assertEqual(len([r for r in data['audit']['checks']
                                           if r['rule']['kind'] in ('no_overlap','gap')]),count*(count-1)//2)

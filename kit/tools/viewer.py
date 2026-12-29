@@ -13,22 +13,18 @@ import cadquery as cq
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from engineering import read_json, unique
 import motion
 import groups
 import product_io as io
 import stepdiff as sd
 from stepdiff import require
 
-VERSION = '1.9.2'
+VERSION = '1.13.0'
 
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
-
-
-def unique(pairs):
-    require(len(pairs) == len(dict(pairs)), 'Повтор ключа в карте')
-    return dict(pairs)
 
 
 def text(value):
@@ -168,7 +164,7 @@ def render(result):
 
 
 def run(args):
-    card = {} if args.card is None else json.loads(args.card.read_bytes(),object_pairs_hook=unique)
+    card = {} if args.card is None else read_json(args.card.read_bytes())
     require(not args.out.exists(), 'Нужен новый каталог')
     data = view(args.step,card,args.compare)
     checks = data['moves']

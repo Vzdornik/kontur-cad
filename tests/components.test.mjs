@@ -16,7 +16,7 @@ test('components | pinned project, substitutions and refusal on stale input',{sk
   t.after(()=>rmSync(cwd,{force:true,recursive:true}))
   execFileSync(process.execPath,[file('../kit/new-project.mjs'),'client'],{cwd,windowsHide:true})
   const {version,runTool}=await import(pathToFileURL(join(cwd,'client/kontur.mjs')))
-  assert.equal(version,'1.9.2')
+  assert.equal(version,'1.13.0')
   const go=(...args)=>runTool('components',args,{cwd})
   const catalog=go('--list')
   assert.equal(Object.keys(catalog.items).length,9)

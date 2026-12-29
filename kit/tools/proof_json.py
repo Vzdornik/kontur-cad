@@ -1,31 +1,12 @@
 """An omitted option and a supplied but unusable proof are different states."""
-import json
-import math
 from pathlib import Path
-
-from stepdiff import Unverified, require
+from engineering import read_json, unique, finite, require, Unverified
 
 OMITTED = object()
 
 
-def unique(items):
-    result = dict(items)
-    require(len(items) == len(result), "Повтор поля JSON в подтверждающем документе")
-    return result
-
-
-def finite(token):
-    number = float(token)
-    require(math.isfinite(number), "Недопустимое число JSON")
-    return number
-
-
 def load_object(path):
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique,
-                          parse_constant=finite, parse_float=finite)
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        raise Unverified("Неверный формат подтверждающего документа JSON") from exc
+    data = read_json(Path(path).read_bytes())
     require(isinstance(data, dict) and data, "Требуется непустой объект JSON для сверки")
     return data
 

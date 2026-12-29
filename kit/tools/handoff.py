@@ -17,6 +17,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE/"kompas")]
+from engineering import read_json, unique
 import stepdiff as sd
 import geometry94 as geo
 
@@ -37,13 +38,8 @@ def safe(name):
             not PureWindowsPath(name).is_reserved())
 
 
-def unique(pairs):
-    sd.require(len(dict(pairs)) == len(pairs), "Повтор ключа в JSON")
-    return dict(pairs)
-
-
 def load(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    return read_json(Path(path).read_bytes())
 
 
 def validate(plan):

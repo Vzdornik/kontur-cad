@@ -2,6 +2,9 @@ import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
 export const tools = Object.freeze({
+  slicer: 'Посмотреть слои OrcaSlicer и Bambu Studio, G-код Klipper и состав 3MF',
+  accept: 'Выполнить план приёмки изделия и собрать общий отчёт',
+  capture: 'Предложить требования по эталонной сборке STEP',
   components: 'Выбрать компоненты и построить проверяемый узел STEP',
   requirements: 'Проверить требования к изделию и показать изменения в 3D',
   viewer: 'Открыть сборку STEP, движение, сечения и сравнение в браузере',

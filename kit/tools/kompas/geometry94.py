@@ -13,6 +13,10 @@ def read_step(file, count):
     path = Path(file)
     units = re.findall(rb'LENGTH_UNIT\(\).*?SI_UNIT\(([^)]*)\)', path.read_bytes())
     require(units and set(units) == {b'.MILLI.,.METRE.'}, 'STEP units')
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+    from stepdiff import validate_document
+    validate_document(path.read_bytes())
     solids = cq.importers.importStep(str(path)).solids().vals()
     require(len(solids) == count > 0 and all(s.isValid() and s.Volume() > 0 for s in solids),
             'STEP solid count or validity')

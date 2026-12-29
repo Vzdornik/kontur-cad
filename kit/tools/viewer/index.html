@@ -30,7 +30,11 @@
 @media(max-width:970px){.audit main{grid-template-columns:minmax(0,1fr) 268px}.audit #requirements{display:none}.audit.showL #requirements{display:flex;position:absolute;top:114px;bottom:0;left:0;width:min(315px,88vw);box-shadow:4px 0 18px #0002}}
 @media(max-width:740px){.audit.showL #requirements{position:fixed}.audit #right{overflow:visible}.audit .caption p{font-size:10px}.audit #right section{padding:13px 18px}.audit .pills div{display:flex;align-items:center;gap:7px;justify-content:center}.audit #right h2{font-size:16px}.audit .gate{font-size:17px!important}.audit .caption{max-width:72%}.audit .check-list{min-height:120px}}
 
-</style><style>#right select{max-width:100%}#right .pair+.pair{margin-top:7px}</style></head>
+</style><style>#right select{max-width:100%}#right .pair+.pair{margin-top:7px}</style><style>
+#right .capture input,#right .capture select{width:100%;margin:5px 0 10px;padding:8px;border:1px solid #bbc9ce;border-radius:6px;color:#213d46;background:white}
+.capture label{display:block;font-size:12px;color:#506572}.capture button.full{height:auto;white-space:normal;padding:9px;overflow-wrap:anywhere}
+.capture button:disabled{opacity:.42}.capture .err{color:#a03925;font-size:12px}
+</style></head>
 <body><header><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"><path d="M16 2 29 9.5V23L16 30 3 23V9.5Z M3 9.5 16 17 29 9.5 M16 17V30 M10 13.5 22 6"/></svg>КОНТУР</div><span class="version">{{VERSION}}</span><span class="crumb" id="file"></span><span class="space"></span><button id="help">Справка</button><button class="export" id="png" title="Снимок области просмотра">Снимок PNG</button></header>
 <nav><button id="toggleL">Состав</button><div class="modes" id="modes"></div><span class="space"></span><button id="reset">Сбросить</button></nav>
 <main><aside id="requirements"></aside><aside id="left"><div class="pad"><div class="line"><h2>Состав модели</h2><span class="count" id="total"></span></div><label class="filter"><span id="search"></span><input id="filter" type="search" placeholder="Найти деталь" aria-label="Найти деталь"></label></div><div id="tree"></div><div class="line foot"><span class="mute" id="shown"></span><button id="show">Показать все</button></div></aside>

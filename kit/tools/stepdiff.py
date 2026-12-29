@@ -9,6 +9,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from engineering import require, Unverified
+
 import cadquery as cq
 import OCP
 from OCP.BRep import BRep_Tool
@@ -24,15 +27,6 @@ TOL = 0.001  # Strict upper bound on the SUM of the two differences, mm³.
 EPS = 1e-6   # mm, candidate location matching only
 
 
-class Unverified(ValueError):
-    """No geometric conclusion may be made."""
-
-
-def require(condition, reason):
-    if not condition:
-        raise Unverified(reason)
-
-
 def bounds(shape):
     b = shape.BoundingBox()
     return [b.xmin, b.ymin, b.zmin, b.xmax, b.ymax, b.zmax]
@@ -46,22 +40,30 @@ def describe(solid):
     return dict(volume_mm3=v, bounds_mm=bounds(solid), centroid_mm=list(solid.Center().toTuple()))
 
 
-def read_shape(file):
-    path = Path(file)
-    raw = path.read_bytes()
-    # Do not let a comment or a product name supply a missing declaration.
-    text = re.sub(rb"/\*.*?\*/|'(?:''|[^'])*'", b"''", raw, flags=re.S)
+def validate_document(raw):
+    """One Part 21 document in mm. Ignore tokens in strings and valid comments."""
+    def mask(m):
+        return b" " if m[0].startswith(b"/*") else b"''"
+    text = re.sub(rb"/\*.*?\*/|'(?:''|[^'])*'", mask, raw, flags=re.S)
+    require(b"/*" not in text and b"*/" not in text and b"\0" not in text,
+            "Незавершённый комментарий или нулевой байт STEP")
     text = re.sub(rb"\s+", b"", text.upper())
-    require(text.startswith(b"ISO-10303-21;HEADER;") and
+    require(text.startswith(b"ISO-10303-21;HEADER;") and text.count(b"ISO-10303-21;")==2 and
             text.endswith(b"ENDSEC;END-ISO-10303-21;") and text.count(b"END-ISO-10303-21;") == 1,
-            "Неполный или повреждённый STEP Part 21")
+            "[STEP_DOCUMENT] Неполный или повреждённый STEP Part 21")
     length = [s for s in text.split(b";") if b"LENGTH_UNIT(" in s]
     require(length and all(b"SI_UNIT(.MILLI.,.METRE.)" in s and b"CONVERSION_BASED_UNIT" not in s
-                           for s in length), "Требуются явные единицы длины STEP в мм")
+                           for s in length), "[STEP_UNIT] Требуются явные единицы длины STEP в мм")
     unit_ids = {s.partition(b"=")[0] for s in length}
     contexts = re.findall(rb"GLOBAL_UNIT_ASSIGNED_CONTEXT\(\(([^)]*)\)\)", text)
     require(contexts and all(len(set(ids.split(b",")) & unit_ids) == 1 for ids in contexts),
-            "В контексте STEP отсутствует однозначная ссылка на мм")
+            "[STEP_UNIT] В контексте STEP отсутствует однозначная ссылка на мм")
+
+
+def read_shape(file):
+    path = Path(file)
+    raw = path.read_bytes()
+    validate_document(raw)
     reader = STEPControl_Reader()
     require(reader.ReadStream("part.step", io.BytesIO(raw)) == IFSelect_RetDone,
             "Ошибка чтения STEP")

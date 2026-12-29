@@ -9,18 +9,16 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "kompas")]
+from engineering import number, read_json
 import stepdiff as sd
 import geometry94 as geo
 import inspector_bases as bases
+from numeric_limits import inside
 
 VERSION = "0.3.0"
 CODES = {"pass": 0, "fail": 1, "unverified": 2}
 SIDES = ("min", "max", "through")
 TOLS = {"dimensions", "volume", "bore_xy", "bore_diameter", "bore_depth", "section"}
-
-
-def number(n):
-    return type(n) in (float, int) and math.isfinite(n)
 
 
 def string(s):
@@ -136,7 +134,7 @@ class Inspection:
             if tol is None:
                 reason = "В карте отсутствует допуск " + key
             else:
-                status = "pass" if worst <= tol or math.isclose(worst, tol, rel_tol=1e-12) else "fail"
+                status = "pass" if all(inside(x,center=y,tolerance=tol) for x,y in zip(a,b)) else "fail"
         elif not reason:
             status = "pass" if actual == expected else "fail"
         self.rows.append(dict(location=location, feature=feature, expected=expected, actual=actual,
@@ -269,11 +267,8 @@ class Inspection:
 
 
 def read_card(file):
-    def unique(pairs):
-        sd.require(len(dict(pairs)) == len(pairs), "Повтор ключа в JSON")
-        return dict(pairs)
     raw = Path(file).read_bytes()
-    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique), hashlib.sha256(raw).hexdigest()
+    return read_json(raw), hashlib.sha256(raw).hexdigest()
 
 
 def inspect_file(file, spec, out, material=None):

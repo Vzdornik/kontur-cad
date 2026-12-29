@@ -65,13 +65,14 @@ def read(folder,name):
     body,meta=sd.read_step(folder/(name+".step"))
     path=folder/(name+".stl")
     stl=mesh(path,meta["bounds_mm"],meta["volume_mm3"])
-    require(stl["accepted"],"Не совпала сетка "+name)
     raw=path.read_bytes()
     require(pc.sha(raw)==stl["sha256"],"Изменилась сетка "+name)
     xyz,normals,_=pc.parse(raw)
     require(len(xyz)<=100000 and np.isfinite(normals).all(),"Некорректная сетка "+name)
-    _,index=pc.topology(xyz,normals)
-    require(index is not None,"Не подтверждена целостность STL "+name)
+    topology,index=pc.topology(xyz,normals)
+    if index is None:
+        raise sd.Unverified(pc.mesh_issue(topology)+" · "+name)
+    require(stl["accepted"],"Не совпала сетка "+name)
     # Tessellate a copy so triangulation cannot inflate later exact bounds.
     deviations=pc.deviations(body.copy(),xyz,index,SURFACE_MM,2500)
     for direction,result in deviations.items():

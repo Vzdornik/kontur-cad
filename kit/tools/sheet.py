@@ -17,6 +17,7 @@ import ezdxf
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from engineering import read_json
 import handoff as ho
 import proof_json as proof_doc
 from stepdiff import bounds, read_shape, cq, require
@@ -321,7 +322,7 @@ def unpack(raw):
         require(len(z.infolist())==len(REQUIRED) and set(z.namelist())==REQUIRED
                 and sum(e.file_size for e in z.infolist())<64*1024**2, "Состав ZIP")
         files = {n:z.read(n) for n in z.namelist()}
-        manifest = json.loads(files["manifest.json"],object_pairs_hook=ho.unique)
+        manifest = read_json(files["manifest.json"])
         require(manifest["files"]=={k:digest(v) for k,v in files.items() if k!="manifest.json"},
                 "Изменён файл в ZIP")
         return files
@@ -330,11 +331,11 @@ def unpack(raw):
 def verify_archive(raw, python, trusted=proof_doc.OMITTED):
     """Check the delivered revision from its own files. Never consult the test repository."""
     files = unpack(raw)
-    manifest = json.loads(files["manifest.json"],object_pairs_hook=ho.unique)
+    manifest = read_json(files["manifest.json"])
     if trusted is not proof_doc.OMITTED:
         require(proof_doc.same_document(manifest,trusted),"Отличие от внешнего манифеста")
     require(manifest["revision"]==LARGE and manifest["designation"]==STAMP["2"],"Редакция или обозначение")
-    log = json.loads(files["capture.json"],object_pairs_hook=ho.unique)
+    log = read_json(files["capture.json"])
     if not log.get("proof") or not log.get("pdf") or not log.get("export"):
         raise MissingEvidence("Нет протокола сеанса CAD или экспорта")
     check_sources(log,files)
@@ -392,7 +393,7 @@ def archive_csv(args):
     if not args.plan or not args.out or args.out.exists():
         raise ValueError("Укажите --plan и новый путь --out")
     raw_plan = args.plan.read_bytes()
-    plan = json.loads(raw_plan.decode("utf-8-sig"), object_pairs_hook=ho.unique)
+    plan = read_json(raw_plan)
     probe = ho.load(args.probe) if args.probe else None
     result = ho.Audit(plan).run(args.archive, probe)
     if result["status"] != ho.PASS:
