@@ -1,0 +1,303 @@
+{
+  "schema": "kontur.components/1",
+  "units": "mm",
+  "proof": {
+    "catalog": "Каталог изготовителя",
+    "model": "Проверено на модели КБ",
+    "catalog+model": "Каталог и модель КБ"
+  },
+  "items": {
+    "m3x8": {
+      "family": "fastener",
+      "name": "Винт ISO 4762 M3×8",
+      "mm": {
+        "d": 3,
+        "length": 8,
+        "head": 5.5,
+        "height": 3,
+        "key": 2.5
+      },
+      "source": "Ettinger · карта M3×8, сверка КБ joint01",
+      "url": "https://www.ettinger.de/en/product-datasheet/80c2e6aa901f3ce5edcdaec9d1d9e929/create",
+      "proof": "catalog+model",
+      "limit": "Без резьбы и галтелей. Глубина шестигранника 1,5 мм условная."
+    },
+    "tc3": {
+      "family": "insert",
+      "name": "Термовставка CNC Kitchen TC-M3×5,7",
+      "mm": {
+        "d": 4.6,
+        "length": 5.7,
+        "pilot": 4,
+        "wall_min": 1.6,
+        "depth_min": 6.7
+      },
+      "source": "CNC Kitchen · стр. 2, глубина L + 1, сверка КБ joint01",
+      "url": "https://cnckitchen.com/s/CNCKitchen_Heat-Set-Insert-Dimensions-and-Design-Guidelines.pdf#page=2",
+      "proof": "catalog+model",
+      "limit": "Без накатки. Ø4 относится к готовому отверстию до установки."
+    },
+    "pin8": {
+      "family": "pin",
+      "name": "Ось Ø8",
+      "mm": {
+        "d": 8,
+        "length": 16
+      },
+      "source": "КБ · испытание 0.8, hinge08, исходная сборка",
+      "url": null,
+      "proof": "model",
+      "limit": "Учебная ось без фиксации торцов."
+    },
+    "pin10": {
+      "family": "pin",
+      "name": "Ось Ø10",
+      "mm": {
+        "d": 10,
+        "length": 18
+      },
+      "source": "КБ · испытание 0.8, hinge08, увеличенная сборка",
+      "url": null,
+      "proof": "model",
+      "limit": "Учебная ось без фиксации торцов."
+    },
+    "s803": {
+      "family": "magnet",
+      "name": "Магнит S-08-03-N",
+      "mm": {
+        "d": 8,
+        "height": 3,
+        "tolerance": 0.1
+      },
+      "source": "supermagnete · S-08-03-N, стр. 1",
+      "url": "https://www.supermagnete.de/data_sheet_S-08-03-N.pdf#page=1",
+      "proof": "catalog",
+      "limit": "Допуск ±0,1 мм. Нужна проверка полярности, клея и усилия."
+    },
+    "skf608": {
+      "family": "bearing",
+      "name": "Подшипник SKF 608",
+      "mm": {
+        "bore": 8,
+        "d": 22,
+        "width": 7
+      },
+      "source": "SKF · 608 · Dimensions",
+      "url": "https://www.skf.com/hr/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/productid-608",
+      "proof": "catalog",
+      "limit": "Монтажный габарит. Класс посадки и опора колец требуют расчёта."
+    },
+    "skf6000": {
+      "family": "bearing",
+      "name": "Подшипник SKF 6000",
+      "mm": {
+        "bore": 10,
+        "d": 26,
+        "width": 8
+      },
+      "source": "SKF · 6000 · Dimensions",
+      "url": "https://www.skf.com/uk/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/productid-6000",
+      "proof": "catalog",
+      "limit": "Монтажный габарит. Класс посадки и опора колец требуют расчёта."
+    },
+    "ka400": {
+      "family": "guide",
+      "name": "Hettich KA 4532 Silent System 9 114 274",
+      "mm": {
+        "length": 400,
+        "depth_min": 404,
+        "width": 12.7,
+        "height": 46,
+        "side": [
+          37,
+          165,
+          229
+        ],
+        "drawer": [
+          37,
+          291
+        ]
+      },
+      "source": "Hettich · General Fittings 2019, с. 62, цепи размеров КБ cabinet09",
+      "url": "https://catalog.hettich.com/General/General_Fittings_and_Applications_2019/en_NZ/catalogs/General_Fittings_and_Applications_2019_en_NZ/pdf/complete.pdf#page=66",
+      "proof": "catalog+model",
+      "limit": "Одна сторона пары. Три условные секции. Пилоты и ход по образцу не проверены."
+    },
+    "bag128": {
+      "family": "furniture",
+      "name": "Ручка IKEA BAGGANÄS 803.384.13",
+      "mm": {
+        "pitch": 128,
+        "hole": 5,
+        "length": 143,
+        "width": 9,
+        "depth": 31,
+        "panel_min": 16,
+        "panel_max": 21
+      },
+      "source": "IKEA UK · 803.384.13 · Measurements",
+      "url": "https://www.ikea.com/gb/en/p/bagganaes-handle-black-80338413/",
+      "proof": "catalog",
+      "limit": "Размеры и присадка. Форма стоек условная, без винтов и шайб."
+    }
+  },
+  "recipes": {
+    "hinge": {
+      "title": "Шарнир с упором",
+      "origin": "КБ 0.8 · hinge08",
+      "slots": {
+        "pin": [
+          "pin8",
+          "pin10"
+        ]
+      },
+      "params": {
+        "length": 60,
+        "thickness": 5,
+        "radial": 0.2,
+        "axial": 0.4,
+        "start_deg": 35,
+        "end_deg": 160
+      },
+      "manual": "Проверить удержание оси, люфт и нагрузку."
+    },
+    "joint": {
+      "title": "Крышка на четырёх вставках",
+      "origin": "КБ joint01 · insert_joint",
+      "slots": {
+        "screw": [
+          "m3x8"
+        ],
+        "insert": [
+          "tc3"
+        ]
+      },
+      "params": {
+        "x": 100,
+        "y": 64,
+        "h": 30,
+        "wall": 3,
+        "lid": 3,
+        "plug": 4,
+        "inset": 11,
+        "boss": 10,
+        "depth": 7,
+        "side_gap": 0.3,
+        "relief": 0.5,
+        "through": 3.4
+      },
+      "manual": "Проверить пробную установку вставок и затяжку. В сборке показано состояние после установки."
+    },
+    "lid": {
+      "title": "Корпус с вкладной крышкой",
+      "origin": "КБ 0.7 · case07",
+      "slots": {},
+      "params": {
+        "x": 100,
+        "y": 64,
+        "h": 30,
+        "wall": 3,
+        "lid": 3,
+        "plug": 4,
+        "side_gap": 0.3
+      },
+      "manual": "Проверить усадку и удержание крышки."
+    },
+    "latch": {
+      "title": "Магнитный фиксатор",
+      "origin": "КБ 1.9 · пробная пара",
+      "slots": {
+        "magnet": [
+          "s803"
+        ]
+      },
+      "params": {
+        "x": 42,
+        "y": 22,
+        "h": 7,
+        "pitch": 24,
+        "radial": 0.2,
+        "recess": 0.2,
+        "gap": 0.5
+      },
+      "manual": "Проверить полярность встречных пар, толщину клея и усилие отрыва."
+    },
+    "seat": {
+      "title": "Опора подшипника",
+      "origin": "КБ 1.9 · пример свободной посадки",
+      "slots": {
+        "bearing": [
+          "skf608",
+          "skf6000"
+        ]
+      },
+      "params": {
+        "wall": 5,
+        "base": 3,
+        "radial": 0.1,
+        "shaft_gap": 0.05,
+        "overhang": 6
+      },
+      "manual": "Проверить посадки колец, опорный буртик и удержание под нагрузкой."
+    },
+    "slide": {
+      "title": "Боковая направляющая",
+      "origin": "КБ 0.9 · cabinet09",
+      "slots": {
+        "guide": [
+          "ka400"
+        ]
+      },
+      "params": {
+        "depth": 450,
+        "side": 18,
+        "cheek": 16,
+        "pilot": 2.5,
+        "side_depth": 12,
+        "cheek_depth": 9,
+        "travel": 400
+      },
+      "manual": "Проверить пилотные отверстия, крепёж и фактический ход на паре направляющих."
+    },
+    "pull": {
+      "title": "Присадка ручки фасада",
+      "origin": "КБ 1.9 · карта сверления",
+      "slots": {
+        "handle": [
+          "bag128"
+        ]
+      },
+      "params": {
+        "x": 220,
+        "y": 80,
+        "thickness": 18,
+        "offset": 0
+      },
+      "manual": "Проверить длину крепежа и шайбы на фасаде."
+    },
+    "embedded_hinge": {
+      "title": "Корпус со встроенными петлями",
+      "origin": "КБ · Корпус 01",
+      "slots": {
+        "pin": [
+          "pin8",
+          "pin10"
+        ]
+      },
+      "params": {
+        "x": 100,
+        "y": 64,
+        "h": 30,
+        "wall": 3,
+        "lid": 5,
+        "count": 2,
+        "inset": 18,
+        "radial": 0.2,
+        "axial": 0.4,
+        "opening": 115,
+        "step_deg": 5
+      },
+      "manual": "Проверить удержание осей, люфт и прочность упоров на образце."
+    }
+  }
+}

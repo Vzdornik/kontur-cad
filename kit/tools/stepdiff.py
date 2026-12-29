@@ -213,7 +213,9 @@ def make_report(result, bodies, changes, z):
     return template.replace("/*DATA*/", payload.replace("<", r"\u003c"))
 
 
-def run(a, b, out, z=None):
+def run(a, b, out, z=None, *, json_only=False):
+    if json_only and z is not None:
+        raise ValueError("--section-z requires HTML")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     result = dict(version=VERSION, cadquery=cq.__version__, ocp=OCP.__version__,
@@ -229,7 +231,9 @@ def run(a, b, out, z=None):
         result.update(diff)
     except Exception as exc:
         result.update(status="unverified", stage=stage, reason=str(exc) or type(exc).__name__)
-    else:
+    if json_only:
+        result["json_only"] = True
+    elif result["status"] != "unverified":
         try:
             html = make_report(result, (first, second), changes, z)
             (out/"report.html").write_text(html, encoding="utf-8")
@@ -246,9 +250,10 @@ def main():
     parser.add_argument("b", type=Path)
     parser.add_argument("--out", type=Path, required=True, help="Новая папка отчёта")
     parser.add_argument("--section-z", type=float, help="Высота сечения XY, мм")
+    parser.add_argument("--json-only", action="store_true", help="Только result.json без сечения и HTML")
     args = parser.parse_args()
     try:
-        result = run(args.a, args.b, args.out, args.section_z)
+        result = run(args.a, args.b, args.out, args.section_z, json_only=args.json_only)
         code = 3 if "display_error" in result else {"same":0,"translated":1,"different":1,"unverified":2}[result["status"]]
     except Exception as exc:
         code, result = 3, dict(status="error", reason=str(exc))

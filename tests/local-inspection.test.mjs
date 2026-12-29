@@ -22,7 +22,7 @@ test('inspector | local bases, stepped bores, pinned client and CLI',
   run(0,python,'-I','-B','-X','utf8',join(kit,'examples/local_inspection.py'),'input')
   run(0,process.execPath,join(kit,'new-project.mjs'),'consumer')
   const {version, runTool} = await import(pathToFileURL(join(cwd,'consumer','kontur.mjs')))
-  assert.equal(version,'1.6.1')
+  assert.equal(version,'1.9.2')
   for (const [model,spec,code,g,m] of [
     ['plate','spec',0,'pass','pass'], ['deep','spec',1,'fail','pass'],
     ['symmetric','ambiguous',2,'unverified','pass'], ['symmetric','selected',0,'pass','pass'],

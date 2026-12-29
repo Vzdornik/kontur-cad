@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const pin=JSON.parse(fs.readFileSync(new URL('./kontur.lock.json',import.meta.url),'utf8').replace(/^\uFEFF/,''))
-assert.equal(pin.version,'1.6.1','Unsupported Kontur release')
+assert.equal(pin.version,'1.9.2','Unsupported Kontur release')
 const root=fs.realpathSync(resolve(fileURLToPath(new URL('.',import.meta.url)),pin.root))
 function checked(file,digest){
   const path=fs.realpathSync(join(root,file))
@@ -29,7 +29,7 @@ process.env.KONTUR_VENV=env
 process.env.KONTUR_PYTHON=python
 const api=await import(pathToFileURL(join(root,'tools','kontur100.mjs')))
 assert.equal(api.version,pin.version)
-export const {version,tools,runTool,client,guard,leanResize,summary,searchSDK,checkPlate,newPart,ownedPart,drilledPlate,checkLayout,
+export const {version,tools,runTool,checkedStepdiff,checkedMotion,client,guard,leanResize,summary,searchSDK,checkPlate,newPart,ownedPart,drilledPlate,checkLayout,
   inspectPart,prepareCopy,planPlate,reconcile,checkedTransport,compareModel,verifyPackage,selectDepth,checkPlan,
   assembly,placementMatrix,selectInstance,selectMate,pairReport,measurePart,measureAssembly,exportChecked,verifyDelivery,
   inspectOnce,measureInvoke,totals,brief,codeInventory,replayMetrics,meterVersion,

@@ -2,6 +2,9 @@ import {spawnSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 
 export const tools = Object.freeze({
+  components: 'Выбрать компоненты и построить проверяемый узел STEP',
+  requirements: 'Проверить требования к изделию и показать изменения в 3D',
+  viewer: 'Открыть сборку STEP, движение, сечения и сравнение в браузере',
   product: 'Сопоставить сборочный STEP, STL и столы 3MF',
   stepdiff: 'Сравнить две редакции STEP',
   inspector: 'Сверить STEP с заданием JSON',

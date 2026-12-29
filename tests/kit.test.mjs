@@ -11,8 +11,8 @@ import { operationCount } from '../kit/tools/kompas/compat.mjs'
 const read = file => readFileSync(new URL('../kit/' + file, import.meta.url))
 const sha = file => createHash('sha256').update(read(file)).digest('hex')
 
-test('all eleven command modules ship and the entry point rejects unknown commands', () => {
-  const expected=['handoff','insert_joint','inspector','motion','printcheck','product','reverse','sheet','stepdiff','tolerance','toolpath']
+test('all fourteen command modules ship and the entry point rejects unknown commands', () => {
+  const expected=['components','handoff','insert_joint','inspector','motion','printcheck','product','requirements','reverse','sheet','stepdiff','tolerance','toolpath','viewer']
   assert.deepEqual(Object.keys(tools).sort(),expected)
   for (const name of expected) assert.ok(read('tools/'+name+'.py').length)
   assert.throws(()=>runTool('../other',[]),TypeError)
@@ -23,7 +23,7 @@ test('all listed files match the RC checksums and the consumer lock', () => {
   const sums = JSON.parse(read('SHA256SUMS.json'))
   assert.ok(Object.keys(sums).length > 60)
   for (const [file, hash] of Object.entries(sums)) assert.equal(sha(file), hash, file)
-  assert.equal(version, '1.6.1')
+  assert.equal(version, '1.9.2')
   assert.equal(read('VERSION').toString().trim(), version)
   assert.equal(JSON.parse(read('consumer/kontur.lock.json')).sha256, sha('releases/' + version + '.json'))
 })
